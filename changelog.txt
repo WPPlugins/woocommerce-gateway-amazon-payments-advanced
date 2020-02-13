@@ -1,5 +1,8 @@
 *** Amazon Pay Changelog ***
 
+= 1.11.1 2020-02-13 =
+* Fix - Properly encode URL string
+
 = 1.11.0 2020-01-21 =
 * Add - Strong Customer Authentication (SCA) support for subscriptions (billing agreements).
 * Add - Support for custom checkout fields.

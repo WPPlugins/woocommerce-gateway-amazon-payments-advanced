@@ -3,7 +3,7 @@ Contributors: automattic, woothemes, akeda, jeffstieler, mikejolley, bor0, claud
 Tags: woocommerce, amazon pay, checkout
 Requires at least: 4.4
 Tested up to: 5.3
-Stable tag: 1.11.0
+Stable tag: 1.11.1
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -58,6 +58,9 @@ Automatic updates should work like a charm; as always though, ensure you backup 
 2. Picking billing and shipping addresses on the checkout page.
 
 == Changelog ==
+
+= 1.11.1 - 2020-02-13 =
+* Fix - Properly encode URL string
 
 = 1.11.0 - 2020-01-21 =
 * Add - Strong Customer Authentication (SCA) support for subscriptions (billing agreements).

@@ -9,7 +9,7 @@
  * Plugin Name: WooCommerce Amazon Pay
  * Plugin URI: https://woocommerce.com/products/pay-with-amazon/
  * Description: Amazon Pay is embedded directly into your existing web site, and all the buyer interactions with Amazon Pay and Login with Amazon take place in embedded widgets so that the buyer never leaves your site. Buyers can log in using their Amazon account, select a shipping address and payment method, and then confirm their order. Requires an Amazon Pay seller account and supports USA, UK, Germany, France, Italy, Spain, Luxembourg, the Netherlands, Sweden, Portugal, Hungary, Denmark, and Japan.
- * Version: 1.11.0
+ * Version: 1.11.1
  * Author: WooCommerce
  * Author URI: https://woocommerce.com
  *
@@ -24,7 +24,7 @@
  * License URI: http://www.gnu.org/licenses/gpl-3.0.html
  */
 
-define( 'WC_AMAZON_PAY_VERSION', '1.11.0' );
+define( 'WC_AMAZON_PAY_VERSION', '1.11.1' );
 
 /**
  * Amazon Pay main class
@@ -665,9 +665,9 @@ class WC_Amazon_Payments_Advanced {
 			var accessToken = getURLParameter("access_token", location.hash);
 
 			if (typeof accessToken === 'string' && accessToken.match(/^Atza/)) {
-				document.cookie = "amazon_Login_accessToken=" + accessToken +
+				document.cookie = "amazon_Login_accessToken=" + encodeURIComponent(accessToken) +
 				";secure";
-				window.location = "<?php echo $redirect_page; ?>";
+				window.location = '<?php echo esc_js( esc_url_raw( $redirect_page ) ); ?>';
 			}
 		</script>
 		<script>
