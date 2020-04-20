@@ -2,6 +2,7 @@
 jQuery( function( $ ) {
 	var referenceId, billingAgreementId, addressBookWidgetExists, buttonLoaded = false;
 	var renderAddressBookWidget = amazon_payments_advanced_params.render_address_widget;
+	var germanSpeakingCountries = [ 'AT', 'DE' ];
 
 	/**
 	 * Helper method for logging - don't want to cause an error trying to log an error!
@@ -38,47 +39,6 @@ jQuery( function( $ ) {
 
 	}
 
-	/**
-	 * Pre-populate "create account" form with Amazon profile data if an existing WC user isn't present
-	 */
-	function wcAmazonPrefillAccountCreationForm() {
-		if ( amazon && amazon_payments_advanced_params.is_checkout && amazon_payments_advanced_params.access_token ) {
-			// Only retrieve profile data if no user is logged in (e.g. the "create account" form exists)
-			if ( 0 === $( '.create-account' ).length ) {
-				return;
-			}
-
-			amazon.Login.authorize(
-				{
-					scope: 'profile',
-					interactive: 'never'
-				},
-				function( response ) {
-					if ( response.error ) {
-						return logError( 'Error encountered in amazon.Login.authorize:', response.error );
-					}
-
-					/* eslint-disable no-shadow */
-					amazon.Login.retrieveProfile( function( response ) {
-					/* eslint-enable no-shadow */
-						if ( response.success ) {
-							var names = response.profile.Name.split( ' ' );
-
-							$( '#billing_first_name' ).val( names.shift() );
-							$( '#billing_last_name' ).val( names.join( ' ' ) );
-							$( '#billing_email' ).val( response.profile.PrimaryEmail );
-						} else {
-							logError( 'Error encountered in amazon.Login.retrieveProfile:', response );
-						}
-					} );
-				}
-			);
-		}
-	}
-
-	// Potentially pre-fill account creation form.
-	wcAmazonPrefillAccountCreationForm();
-
 	// Login with Amazon Widget.
 	wcAmazonPaymentsButton();
 
@@ -95,6 +55,9 @@ jQuery( function( $ ) {
 			referenceId = orderReference.getAmazonOrderReferenceId();
 		}
 		renderReferenceIdInput();
+		// When wcAmazonOnPaymentSelect is set on walletConfig it overrides the address update handler
+		// so it needs to be called from here.
+		wcAmazonUpdateCheckoutAddresses();
 	}
 
 	function wcAmazonOnOrderReferenceCreate( orderReference ) {
@@ -128,6 +91,174 @@ jQuery( function( $ ) {
 		$( 'form.checkout' ).append( billingAgreementIdInput );
 		$( 'form#order_review' ).append( billingAgreementIdInput );
 		$( '#amazon_consent_widget' ).show();
+	}
+
+	function editFormInputField( name, value ) {
+		if ( $( '#' + name ).length ) {
+			$( '#' + name ).val( value || '' ).change();
+		}
+	}
+
+	function formatAmazonName( name ) {
+		// Use fallback value for the last name to avoid field required errors.
+		var lastNameFallback = '.';
+		var names = name.split( ' ' );
+		return {
+			first_name: names.shift(),
+			last_name: names.join( ' ' ) || lastNameFallback,
+		};
+	}
+
+	/*
+	 * Some address fields could have a string value of "undefined", causing issues
+	 * when filling the form. This method removes any field with that value prior to
+	 * formatting the addresses and filling the form.
+	 */
+	function removeUndefinedStrings( address ) {
+		var fieldList = Object.keys( address );
+		for ( var key in fieldList ) {
+			var field = fieldList[ key ];
+			if ( 'undefined' === address[ field ] ) {
+				delete address[ field ];
+			}
+		}
+	}
+
+	function formatAmazonAddress( address ) {
+		removeUndefinedStrings( address ); // Remove eventual "undefined" string values from properties.
+		var name = formatAmazonName( address.Name );
+
+		var formattedAddress = {
+			first_name: name.first_name,
+			last_name: name.last_name,
+		};
+
+		// Special handling for German speaking countries.
+		//
+		// @see https://github.com/woothemes/woocommerce-gateway-amazon-payments-advanced/issues/25
+		if ( address.CountryCode && germanSpeakingCountries.includes( address.CountryCode ) ) {
+			if ( address.AddressLine3 ) {
+				var companyName = address.AddressLine1 + ' ' + address.AddressLine2;
+				formattedAddress.company = companyName.trim();
+				formattedAddress.address_1 = address.AddressLine3;
+			} else if ( address.AddressLine2 ) {
+				formattedAddress.company = address.AddressLine1;
+				formattedAddress.address_1 = address.AddressLine2;
+			} else {
+				formattedAddress.address_1 = address.AddressLine1;
+			}
+		} else {
+			var addressLines = [ address.AddressLine1, address.AddressLine2, address.AddressLine3 ].filter( function( a ) {
+				return a;
+			} );
+			if ( 3 === addressLines.length ) {
+				formattedAddress.company = addressLines[ 0 ];
+				formattedAddress.address_1 = addressLines[ 1 ];
+				formattedAddress.address_2 = addressLines[ 2 ];
+			} else if ( 2 === addressLines.length ) {
+				formattedAddress.address_1 = addressLines[ 0 ];
+				formattedAddress.address_2 = addressLines[ 1 ];
+			} else {
+				formattedAddress.address_1 = addressLines[ 0 ];
+			}
+		}
+
+		// country needs to be set prior to state due to form validation
+		formattedAddress.country = address.CountryCode;
+		formattedAddress.phone = address.Phone;
+		formattedAddress.city = address.City;
+		formattedAddress.postcode = address.PostalCode;
+		formattedAddress.state = address.StateOrRegion;
+
+		return formattedAddress;
+	}
+
+	function setOrderAddress( prefix, address ) {
+		var fieldList = Object.keys( address );
+		for ( var key in fieldList ) {
+			var field = fieldList[ key ];
+			editFormInputField( prefix + field, address[ field ] );
+		}
+	}
+
+	function clearOrderFormData() {
+		var fieldsToBeCleared = [
+			'billing_first_name',
+			'billing_last_name',
+			'billing_company',
+			'billing_address_1',
+			'billing_address_2',
+			'billing_phone',
+			'billing_city',
+			'billing_postcode',
+			'billing_state',
+			'billing_country',
+			'billing_email',
+			'shipping_first_name',
+			'shipping_last_name',
+			'shipping_company',
+			'shipping_address_1',
+			'shipping_address_2',
+			'shipping_phone',
+			'shipping_city',
+			'shipping_postcode',
+			'shipping_state',
+			'shipping_country',
+		];
+		for ( var field in fieldsToBeCleared ) {
+			editFormInputField( fieldsToBeCleared[ field ], '' );
+		}
+	}
+
+	function setOrderFormData( orderReference ) {
+		clearOrderFormData();
+		var hasShippingAddress = orderReference.Destination && orderReference.Destination.PhysicalDestination;
+		var hasBillingAddress = orderReference.BillingAddress && orderReference.BillingAddress.PhysicalAddress;
+
+		var shippingAddress = ( hasShippingAddress ) ? formatAmazonAddress( orderReference.Destination.PhysicalDestination ) : {};
+		var billingAddress = null;
+
+		if ( hasBillingAddress ) {
+			billingAddress = formatAmazonAddress( orderReference.BillingAddress.PhysicalAddress );
+		} else {
+			var buyerName = formatAmazonName( orderReference.Buyer.Name );
+			billingAddress = Object.assign( {}, shippingAddress );
+
+			billingAddress.first_name = buyerName.first_name;
+			billingAddress.last_name = buyerName.last_name;
+		}
+
+		billingAddress.email = orderReference.Buyer.Email;
+		billingAddress.phone = billingAddress.phone || orderReference.Buyer.Phone;
+
+		setOrderAddress( 'billing_', billingAddress );
+		if ( hasShippingAddress ) {
+			setOrderAddress( 'shipping_', shippingAddress );
+		}
+	}
+
+	function wcAmazonUpdateCheckoutAddresses() {
+		blockCheckoutForm();
+		$.ajax(
+			{
+				type: 'post',
+				url: amazon_payments_advanced_params.ajax_url,
+				data: {
+					action: 'amazon_get_order_reference',
+					nonce: amazon_payments_advanced_params.order_reference_nonce,
+					order_reference_id: referenceId,
+				},
+				success: function( orderReference ) {
+					setOrderFormData( orderReference );
+					unblockCheckoutForm();
+					$( 'body' ).trigger( 'update_checkout' );
+				},
+				error: function( jqXHR, textStatus, errorThrown ) {
+					logError( 'Error encountered in amazon_get_order_reference:', jqXHR.responseJSON || errorThrown );
+					unblockCheckoutForm();
+				}
+			}
+		);
 	}
 
 	function wcAmazonPaymentsButton() {
@@ -173,6 +304,34 @@ jQuery( function( $ ) {
 		return window.innerWidth <= 800;
 	}
 
+	function toggleDetailsVisibility( detailsListName ) {
+		if ( $( '.' + detailsListName + '__field-wrapper' ).children( ':not(.hidden)' ).length === 0 ) {
+			$( '.' + detailsListName ).addClass( 'hidden' );
+		} else {
+			$( '.' + detailsListName ).removeClass( 'hidden' );
+		}
+	}
+
+	toggleDetailsVisibility( 'woocommerce-billing-fields' );
+	toggleDetailsVisibility( 'woocommerce-shipping-fields' );
+	toggleDetailsVisibility( 'woocommerce-additional-fields' );
+
+	function blockCheckoutForm( form ) {
+		form = ( form ) ? form : $( 'form.checkout' );
+		form.addClass( 'processing' ).block( {
+			message: null,
+			overlayCSS: {
+				background: '#fff',
+				opacity: 0.6
+			}
+		} );
+	}
+
+	function unblockCheckoutForm( form ) {
+		form = ( form ) ? form : $( 'form.checkout' );
+		form.removeClass( 'processing' ).unblock();
+	}
+
 	function wcAmazonWidgets() {
 		var addressBookConfig = {
 			sellerId: amazon_payments_advanced_params.seller_id,
@@ -181,9 +340,6 @@ jQuery( function( $ ) {
 				$( document ).trigger( 'wc_amazon_pa_widget_ready' );
 			},
 			onOrderReferenceCreate: wcAmazonOnOrderReferenceCreate,
-			onAddressSelect: function() {
-				$( 'body' ).trigger( 'update_checkout' );
-			},
 			design: {
 				designMode: 'responsive'
 			},
@@ -265,6 +421,10 @@ jQuery( function( $ ) {
 				design: {
 					designMode: 'responsive'
 				},
+				// Update the checkout addresses when a shipping address is selected or when payment method changes.
+				// Since onPaymentSelect is fired on both actions, we're not using onAddressSelect to avoid fetching the
+				// same data twice.
+				onPaymentSelect: wcAmazonUpdateCheckoutAddresses,
 				onError: function (error) {
 					var msg = wcAmazonErrorToString(error);
 					logError('Error encountered in OffAmazonPayments.Widgets.Wallet', msg ? ': ' + msg : '');
@@ -447,13 +607,7 @@ jQuery( function( $ ) {
 	 */
 	function placeOrder(amazonPayFlow, $form) {
 
-		$form.addClass( 'processing' ).block({
-			message: null,
-			overlayCSS: {
-				background: '#fff',
-				opacity: 0.6
-			}
-		});
+		blockCheckoutForm( $form );
 
 		$.ajax(
 			{

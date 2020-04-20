@@ -46,3 +46,6 @@
 #payment .payment_methods li #pay_with_amazon img {
 	max-height: 100%;
 }
+form.checkout .hidden {
+	display: none !important;
+}

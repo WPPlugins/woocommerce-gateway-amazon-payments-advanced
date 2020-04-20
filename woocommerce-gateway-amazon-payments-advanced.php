@@ -9,14 +9,14 @@
  * Plugin Name: WooCommerce Amazon Pay
  * Plugin URI: https://woocommerce.com/products/pay-with-amazon/
  * Description: Amazon Pay is embedded directly into your existing web site, and all the buyer interactions with Amazon Pay and Login with Amazon take place in embedded widgets so that the buyer never leaves your site. Buyers can log in using their Amazon account, select a shipping address and payment method, and then confirm their order. Requires an Amazon Pay seller account and supports USA, UK, Germany, France, Italy, Spain, Luxembourg, the Netherlands, Sweden, Portugal, Hungary, Denmark, and Japan.
- * Version: 1.11.1
+ * Version: 1.12.0
  * Author: WooCommerce
  * Author URI: https://woocommerce.com
  *
  * Text Domain: woocommerce-gateway-amazon-payments-advanced
  * Domain Path: /languages/
- * Tested up to: 5.3
- * WC tested up to: 3.8
+ * Tested up to: 5.4
+ * WC tested up to: 4.0
  * WC requires at least: 2.6
  *
  * Copyright: © 2009-2019 WooCommerce.
@@ -24,7 +24,7 @@
  * License URI: http://www.gnu.org/licenses/gpl-3.0.html
  */
 
-define( 'WC_AMAZON_PAY_VERSION', '1.11.1' );
+define( 'WC_AMAZON_PAY_VERSION', '1.12.0' );
 
 /**
  * Amazon Pay main class
@@ -117,6 +117,14 @@ class WC_Amazon_Payments_Advanced {
 	public $ipn_handler;
 
 	/**
+	 * Synchronous handler.
+	 *
+	 * @since 1.8.0
+	 * @var WC_Amazon_Payments_Advanced_Synchronous_Handler
+	 */
+	public $synchro_handler;
+
+	/**
 	 * Simple Path handler.
 	 *
 	 * @var WC_Amazon_Payments_Advanced_Simple_Path_Handler
@@ -134,6 +142,7 @@ class WC_Amazon_Payments_Advanced {
 		include_once( $this->path . '/includes/class-wc-amazon-payments-advanced-api.php' );
 		include_once( $this->path . '/includes/class-wc-amazon-payments-advanced-compat.php' );
 		include_once( $this->path . '/includes/class-wc-amazon-payments-advanced-ipn-handler.php' );
+		include_once( $this->path . '/includes/class-wc-amazon-payments-advanced-synchronous-handler.php' );
 		include_once( $this->path . '/includes/class-wc-amazon-payments-advanced-simple-path-handler.php' );
 
 		// On install hook.
@@ -155,6 +164,8 @@ class WC_Amazon_Payments_Advanced {
 
 		// IPN handler.
 		$this->ipn_handler = new WC_Amazon_Payments_Advanced_IPN_Handler();
+		// Synchronous handler.
+		$this->synchro_handler = new WC_Amazon_Payments_Advanced_Synchronous_Handler();
 		// Simple path registration endpoint.
 		$this->simple_path_handler = new WC_Amazon_Payments_Advanced_Simple_Path_Handler();
 
@@ -171,6 +182,44 @@ class WC_Amazon_Payments_Advanced {
 		add_action( 'wp_ajax_amazon_sca_processing', array( $this, 'ajax_sca_processing' ) );
 		add_action( 'wp_ajax_nopriv_amazon_sca_processing', array( $this, 'ajax_sca_processing' ) );
 
+		// AJAX calls to get updated order reference details
+		add_action( 'wp_ajax_amazon_get_order_reference', array( $this, 'ajax_get_order_reference' ) );
+		add_action( 'wp_ajax_nopriv_amazon_get_order_reference', array( $this, 'ajax_get_order_reference' ) );
+
+	}
+
+	/**
+	 * Ajax handler for fetching order reference
+	 */
+	public function ajax_get_order_reference() {
+		check_ajax_referer( 'order_reference_nonce', 'nonce' );
+
+		if ( empty( $_POST['order_reference_id'] ) ) {
+			wp_send_json(
+				new WP_Error( 'amazon_missing_order_reference_id', __( 'Missing order reference ID.', 'woocommerce-gateway-amazon-payments-advanced' ) ),
+				400
+			);
+		}
+
+		if ( empty( $this->access_token ) ) {
+			wp_send_json(
+				new WP_Error( 'amazon_missing_access_token', __( 'Missing access token. Make sure you are logged in.', 'woocommerce-gateway-amazon-payments-advanced' ) ),
+				400
+			);
+		}
+
+		$order_reference_id = sanitize_text_field( wp_unslash( $_POST['order_reference_id'] ) );
+
+		$response = $this->gateway->get_amazon_order_details( $order_reference_id );
+
+		if ( $response ) {
+			wp_send_json( $response );
+		} else {
+			wp_send_json(
+				new WP_Error( 'amazon_get_order_reference_failed', __( 'Failed to get order reference data. Make sure you are logged in and trying to access a valid order reference owned by you.', 'woocommerce-gateway-amazon-payments-advanced' ) ),
+				400
+			);
+		}
 	}
 
 	/**
@@ -225,7 +274,7 @@ class WC_Amazon_Payments_Advanced {
 	 */
 	public function plugin_links( $links ) {
 		$plugin_links = array(
-			'<a href="' . admin_url( 'admin.php?page=wc-settings&tab=checkout&section=amazon_payments_advanced' ) . '">' . __( 'Settings', 'woocommerce-gateway-amazon-payments-advanced' ) . '</a>',
+			'<a href="' . $this->get_settings_url() . '">' . __( 'Settings', 'woocommerce-gateway-amazon-payments-advanced' ) . '</a>',
 			'<a href="https://docs.woocommerce.com/">' . __( 'Support', 'woocommerce-gateway-amazon-payments-advanced' ) . '</a>',
 			'<a href="https://docs.woocommerce.com/document/amazon-payments-advanced/">' . __( 'Docs', 'woocommerce-gateway-amazon-payments-advanced' ) . '</a>',
 		);
@@ -463,11 +512,42 @@ class WC_Amazon_Payments_Advanced {
 		add_filter( 'woocommerce_available_payment_gateways', array( $this, 'remove_gateways' ) );
 		add_action( 'woocommerce_checkout_order_processed', array( $this, 'capture_shipping_address_for_zero_order_total' ) );
 		add_action( 'woocommerce_ship_to_different_address_checked', '__return_true' );
+		// Some fields are not enforced on Amazon's side. Marking them as optional avoids issues with checkout.
+		add_filter( 'woocommerce_billing_fields', array( $this, 'override_billing_fields' ) );
+		add_filter( 'woocommerce_shipping_fields', array( $this, 'override_shipping_fields' ) );
 		// The default checkout form uses the billing email for new account creation
 		// Let's hijack that field for the Amazon-based checkout.
 		if ( apply_filters( 'woocommerce_pa_hijack_checkout_fields', true ) ) {
 			$this->hijack_checkout_fields( $checkout );
 		}
+	}
+
+	/**
+	 * Override billing fields when checking out with Amazon.
+	 *
+	 * @param array $fields billing fields.
+	 */
+	public function override_billing_fields( $fields ) {
+		// Last name and State are not required on Amazon billing addrress forms.
+		$fields['billing_last_name']['required'] = false;
+		$fields['billing_state']['required']     = false;
+		// Phone field is missing on some sandbox accounts.
+		$fields['billing_phone']['required'] = false;
+
+		return $fields;
+	}
+
+	/**
+	 * Override address fields when checking out with Amazon.
+	 *
+	 * @param array $fields default address fields.
+	 */
+	public function override_shipping_fields( $fields ) {
+		// Last name and State are not required on Amazon shipping addrress forms.
+		$fields['shipping_last_name']['required'] = false;
+		$fields['shipping_state']['required']     = false;
+
+		return $fields;
 	}
 
 	/**
@@ -484,7 +564,7 @@ class WC_Amazon_Payments_Advanced {
 			is_array( $checkout->checkout_fields['billing'] )
 		);
 
-		if ( $has_billing_fields ) {
+		if ( $has_billing_fields && 'yes' !== $this->settings['enable_login_app'] ) {
 			$this->hijack_checkout_field_account( $checkout );
 		}
 
@@ -542,6 +622,43 @@ class WC_Amazon_Payments_Advanced {
 	}
 
 	/**
+	 * Adds hidden class to checkout field
+	 *
+	 * @param array $field reference to the field to be hidden.
+	 */
+	private function add_hidden_class_to_field( &$field ) {
+		if ( isset( $field['class'] ) ) {
+			array_push( $field['class'], 'hidden' );
+		} else {
+			$field['class'] = array( 'hidden' );
+		}
+	}
+
+	/**
+	 * Adds hidden class to checkout fields based on a list
+	 *
+	 * @param array $checkout_fields reference to checkout fields.
+	 * @param array $field_list fields to be hidden.
+	 */
+	private function add_hidden_class_to_fields( &$checkout_fields, $field_list ) {
+		foreach ( $field_list as $field ) {
+			$this->add_hidden_class_to_field( $checkout_fields[ $field ] );
+		}
+	}
+
+	/**
+	 * Removes fields from checkout based on a list
+	 *
+	 * @param array $checkout_fields reference to checkout fields.
+	 * @param array $field_list fields to be removed.
+	 */
+	private function unset_fields_from_checkout( &$checkout_fields, $field_list ) {
+		foreach ( $field_list as $field ) {
+			unset( $checkout_fields[ $field ] );
+		}
+	}
+
+	/**
 	 * Hijack billing checkout field.
 	 *
 	 * @since 1.7.0
@@ -549,21 +666,37 @@ class WC_Amazon_Payments_Advanced {
 	 * @param WC_Checkout $checkout WC_Checkout instance.
 	 */
 	private function hijack_checkout_field_billing( $checkout ) {
+		// The following fields cannot be optional for WC compatibility reasons.
+		$required_fields = array( 'billing_first_name', 'billing_last_name', 'billing_email' );
+		// If the order does not require shipping, these fields can be optional.
+		$optional_fields = array(
+			'billing_company',
+			'billing_country',
+			'billing_address_1',
+			'billing_address_2',
+			'billing_city',
+			'billing_state',
+			'billing_postcode',
+			'billing_phone',
+		);
+		$all_fields      = array_merge( $required_fields, $optional_fields );
 		$checkout_fields = version_compare( WC_VERSION, '3.0', '>=' )
 			? $checkout->get_checkout_fields()
 			: $checkout->checkout_fields;
 
-		unset( $checkout_fields['billing']['billing_first_name'] );
-		unset( $checkout_fields['billing']['billing_last_name'] );
-		unset( $checkout_fields['billing']['billing_company'] );
-		unset( $checkout_fields['billing']['billing_country'] );
-		unset( $checkout_fields['billing']['billing_address_1'] );
-		unset( $checkout_fields['billing']['billing_address_2'] );
-		unset( $checkout_fields['billing']['billing_city'] );
-		unset( $checkout_fields['billing']['billing_state'] );
-		unset( $checkout_fields['billing']['billing_postcode'] );
-		unset( $checkout_fields['billing']['billing_phone'] );
-		unset( $checkout_fields['billing']['billing_email'] );
+		if ( 'yes' === $this->settings['enable_login_app'] ) {
+			// Some merchants might not have access to billing address information, so we need to make those fields optional
+			// when the order doesn't require shipping.
+			if ( ! apply_filters( 'woocommerce_amazon_show_address_widget', WC()->cart->needs_shipping() ) ) {
+				foreach ( $optional_fields as $field ) {
+					$checkout_fields['billing'][ $field ]['required'] = false;
+				}
+			}
+			$this->add_hidden_class_to_fields( $checkout_fields['billing'], $all_fields );
+		} else {
+			// Cannot grab user details when not using login app. Need to unset all fields.
+			$this->unset_fields_from_checkout( $checkout_fields['billing'], $all_fields );
+		}
 
 		$checkout->checkout_fields = $checkout_fields;
 	}
@@ -576,19 +709,26 @@ class WC_Amazon_Payments_Advanced {
 	 * @param WC_Checkout $checkout WC_Checkout instance.
 	 */
 	private function hijack_checkout_field_shipping( $checkout ) {
+		$field_list      = array(
+			'shipping_first_name',
+			'shipping_last_name',
+			'shipping_company',
+			'shipping_country',
+			'shipping_address_1',
+			'shipping_address_2',
+			'shipping_city',
+			'shipping_state',
+			'shipping_postcode',
+		);
 		$checkout_fields = version_compare( WC_VERSION, '3.0', '>=' )
 			? $checkout->get_checkout_fields()
 			: $checkout->checkout_fields;
 
-		unset( $checkout_fields['shipping']['shipping_first_name'] );
-		unset( $checkout_fields['shipping']['shipping_last_name'] );
-		unset( $checkout_fields['shipping']['shipping_company'] );
-		unset( $checkout_fields['shipping']['shipping_country'] );
-		unset( $checkout_fields['shipping']['shipping_address_1'] );
-		unset( $checkout_fields['shipping']['shipping_address_2'] );
-		unset( $checkout_fields['shipping']['shipping_city'] );
-		unset( $checkout_fields['shipping']['shipping_state'] );
-		unset( $checkout_fields['shipping']['shipping_postcode'] );
+		if ( 'yes' === $this->settings['enable_login_app'] && apply_filters( 'woocommerce_amazon_show_address_widget', WC()->cart->needs_shipping() ) ) {
+			$this->add_hidden_class_to_fields( $checkout_fields['shipping'], $field_list );
+		} else {
+			$this->unset_fields_from_checkout( $checkout_fields['shipping'], $field_list );
+		}
 
 		$checkout->checkout_fields = $checkout_fields;
 	}
@@ -699,18 +839,19 @@ class WC_Amazon_Payments_Advanced {
 		}
 
 		$params = array(
-			'simple_path_urls'   => WC_Amazon_Payments_Advanced_API::$registration_urls,
-			'spids'              => WC_Amazon_Payments_Advanced_API::$spIds,
-			'locale'             => get_locale(),
-			'home_url'           => home_url(),
-			'simple_path_url'    => wc_apa()->simple_path_handler->get_simple_path_registration_url(),
-			'public_key'         => wc_apa()->simple_path_handler->get_public_key(),
-			'privacy_url'        => get_option( 'wp_page_for_privacy_policy' ) ? get_permalink( (int) get_option( 'wp_page_for_privacy_policy' ) ) : '',
-			'description'        => self::get_site_description(),
-			'keys_already_set'   => $this->amazon_keys_already_set(),
-			'ajax_url'           => admin_url( 'admin-ajax.php' ),
-			'credentials_nonce'  => wp_create_nonce( 'amazon_pay_check_credentials' ),
-			'login_redirect_url' => add_query_arg( 'amazon_payments_advanced', 'true', get_permalink( wc_get_page_id( 'checkout' ) ) ),
+			'simple_path_urls'      => WC_Amazon_Payments_Advanced_API::$registration_urls,
+			'spids'                 => WC_Amazon_Payments_Advanced_API::$spIds,
+			'locale'                => get_locale(),
+			'home_url'              => home_url(),
+			'simple_path_url'       => wc_apa()->simple_path_handler->get_simple_path_registration_url(),
+			'public_key'            => wc_apa()->simple_path_handler->get_public_key(),
+			'privacy_url'           => get_option( 'wp_page_for_privacy_policy' ) ? get_permalink( (int) get_option( 'wp_page_for_privacy_policy' ) ) : '',
+			'description'           => self::get_site_description(),
+			'keys_already_set'      => $this->amazon_keys_already_set(),
+			'ajax_url'              => admin_url( 'admin-ajax.php' ),
+			'credentials_nonce'     => wp_create_nonce( 'amazon_pay_check_credentials' ),
+			'manual_exchange_nonce' => wp_create_nonce( 'amazon_pay_manual_exchange' ),
+			'login_redirect_url'    => add_query_arg( 'amazon_payments_advanced', 'true', get_permalink( wc_get_page_id( 'checkout' ) ) ),
 		);
 
 		wp_register_script( 'amazon_payments_admin', plugins_url( 'assets/js/amazon-wc-admin' . $js_suffix, __FILE__ ), array(), $this->version, true );
@@ -754,6 +895,7 @@ class WC_Amazon_Payments_Advanced {
 			'access_token'          => $this->access_token,
 			'logout_url'            => esc_url_raw( $this->get_amazon_logout_url() ),
 			'render_address_widget' => apply_filters( 'woocommerce_amazon_show_address_widget', WC()->cart->needs_shipping() ),
+			'order_reference_nonce' => wp_create_nonce( 'order_reference_nonce' ),
 		);
 
 		if ( 'yes' == $this->settings['enable_login_app'] ) {
@@ -1311,15 +1453,28 @@ class WC_Amazon_Payments_Advanced {
 			if ( 'yes' !== get_option( $notice['dismiss_action'], 'yes' ) ) {
 				continue;
 			}
+
+			if ( $notice['is_dismissable'] ) {
+				$dismissable_class = 'is-dismissible';
+			} else {
+				$dismissable_class = '';
+			}
+
 			?>
-			<div class="notice notice-warning is-dismissible <?php echo esc_attr( $notice['class'] ); ?>">
+			<div class="notice notice-warning <?php echo $dismissable_class; ?> <?php echo esc_attr( $notice['class'] ); ?>">
 				<p>
 				<?php
-				echo wp_kses( $notice['text'], array(
-					'a'      => array( 'href' => array(), 'title' => array() ),
-					'strong' => array(),
-					'em'     => array(),
-				) );
+				echo wp_kses(
+					$notice['text'],
+					array(
+						'a'      => array(
+							'href'  => array(),
+							'title' => array(),
+						),
+						'strong' => array(),
+						'em'     => array(),
+					)
+				);
 				?>
 				</p>
 				<script type="application/javascript">
@@ -1395,6 +1550,8 @@ class WC_Amazon_Payments_Advanced {
 	 * @return array Array of notices.
 	 */
 	protected function get_admin_notices() {
+		global $current_section;
+
 		$notices = array();
 
 		if ( class_exists( 'WooCommerce_Germanized' ) && 'yes' === get_option( 'woocommerce_gzd_checkout_stop_order_cancellation' ) ) {
@@ -1402,6 +1559,7 @@ class WC_Amazon_Payments_Advanced {
 				'dismiss_action' => 'amazon_pay_dismiss_germanized_notice',
 				'class'          => 'amazon-pay-wc-germanized-notice',
 				'text'           => sprintf( __( '<a href="%s">Disallow cancellation</a> is enabled in WooCommerce Germanized and will cause an issue in Amazon Pay\'s checkout.', 'woocommerce-gateway-amazon-payments-advanced' ), admin_url( 'admin.php?page=wc-settings&tab=germanized' ) ),
+				'is_dismissable' => true,
 			);
 		}
 
@@ -1410,14 +1568,54 @@ class WC_Amazon_Payments_Advanced {
 				'dismiss_action' => 'amazon_pay_dismiss_currency_notice',
 				'class'          => 'amazon-pay-currency-notice',
 				'text'           => sprintf( __( 'Your shop currency <strong>%1$s</strong> does not match with Amazon payment region <strong>%2$s</strong>.', 'woocommerce-gateway-amazon-payments-advanced' ), get_woocommerce_currency(), WC_Amazon_Payments_Advanced_API::get_region_label() ),
+				'is_dismissable' => true,
 			);
 		}
 
-		if( ! $this->amazon_keys_already_set() && 'yes' === $this->settings['enabled'] ) {
+		if ( ! $this->amazon_keys_already_set() && 'yes' === $this->settings['enabled'] ) {
 			$notices[] = array(
 				'dismiss_action' => 'amazon_pay_dismiss_enable_notice',
 				'class'          => 'amazon-pay-enable-notice',
 				'text'           => __( 'Amazon Pay is now enabled for WooCommerce and ready to accept live payments. Please check the configuration to make sure everything is set correctly.', 'woocommerce-gateway-amazon-payments-advanced' ),
+				'is_dismissable' => true,
+			);
+		}
+
+		$login_app_enabled         = 'yes' === $this->settings['enable_login_app'];
+		$wc_version_3_9_or_greater = class_exists( 'WooCommerce' ) && version_compare( WC_VERSION, '3.9', '>=' );
+
+		// If we are running WooCommerce 3.9 and up we want the store to be running with the Login App enabled. This
+		// allows us to use the features of Login to properly populate order information that these version of
+		// WooCommerce expect (as well as other plugins).
+		$current_screen = get_current_screen();
+
+		// Send out a different notification if we're on the Amazon Pay settings screen. Non-dismissable when on the
+		// settings screen, dismissable if we're anywhere else.
+		if ( isset( $current_screen ) &&
+			'woocommerce_page_wc-settings' === $current_screen->id &&
+			'amazon_payments_advanced' === $current_section
+		) {
+			$in_amazon_pay_settings_section = 'in_settings';
+			$is_dismissable                 = false;
+		} else {
+			$in_amazon_pay_settings_section = '';
+			$is_dismissable                 = true;
+		}
+
+		if ( $wc_version_3_9_or_greater && ! $login_app_enabled ) {
+			$notices[] = array(
+				'dismiss_action' => 'amazon_pay_dismiss_setup_login_app' . $in_amazon_pay_settings_section,
+				'class'          => 'amazon-pay-setup-login-app' . $in_amazon_pay_settings_section,
+				'text'           => sprintf(
+					/* translators: 1) The URL to the Amazon Pay settings screen. 2) The URL to the Login with Amazon App setup instructions. */
+					__(
+						'<strong>Amazon Pay:</strong> Additional Setup Required - To ensure full compatibility with this version of WooCommerce, please enable the "Use Login with Amazon App" feature from the <a href="%1$s">settings page</a>. After enabling Login with Amazon click the "CONFIGURE/REGISTER NOW" button to re-run configuration and setup your credentials. Alternatively, perform the setup manually using these <a href="%2$s">instructions</a>.',
+						'woocommerce-gateway-amazon-payments-advanced'
+					),
+					$this->get_settings_url(),
+					WC_Amazon_Payments_Advanced_API::get_client_id_instructions_url()
+				),
+				'is_dismissable' => $is_dismissable,
 			);
 		}
 
@@ -1431,6 +1629,15 @@ class WC_Amazon_Payments_Advanced {
 	 */
 	protected function amazon_keys_already_set() {
 		return ( isset( $this->settings['amazon_keys_setup_and_validated'] ) ) && ( 1 === $this->settings['amazon_keys_setup_and_validated'] );
+	}
+
+	/**
+	 * Returns the full URL to the plugin's settings page.
+	 *
+	 * @return string
+	 */
+	private function get_settings_url() {
+		return admin_url( 'admin.php?page=wc-settings&tab=checkout&section=amazon_payments_advanced' );
 	}
 }
 

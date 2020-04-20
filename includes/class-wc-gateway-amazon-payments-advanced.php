@@ -212,7 +212,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Payment_Gateway {
 		$label_format           = __( 'This option makes the plugin to work with the latest API from Amazon, this will enable support for Subscriptions and make transactions more securely. <a href="%s" target="_blank">You must create a Login with Amazon App to be able to use this option.</a>', 'woocommerce-gateway-amazon-payments-advanced' );
 		$label_format           = wp_kses( $label_format, array( 'a' => array( 'href' => array(), 'target' => array() ) ) );
 		$enable_login_app_label = sprintf( $label_format, $login_app_setup_url );
-		$redirect_url           = add_query_arg( 'amazon_payments_advanced', 'true', get_permalink( wc_get_page_id( 'checkout' ) ) ); 
+		$redirect_url           = add_query_arg( 'amazon_payments_advanced', 'true', get_permalink( wc_get_page_id( 'checkout' ) ) );
 
 		$this->form_fields = array(
 			'important_note' => array(
@@ -242,7 +242,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Payment_Gateway {
 			'account_details' => array(
 				'title'       => __( 'Amazon account details', 'woocommerce-gateway-amazon-payments-advanced' ),
 				'type'        => 'title',
-				'description' => sprintf( __( 'Amazon account details to integrate with WooCommerce. IPN (Instant Payment Notification) requires <a href="%1$s" target="_blank">PHP OpenSSL support</a> to verify the signature of the message. To process IPN, you need to set the IPN Merchant URL in your sellercentral dashboard to <code>%2$s</code>.', 'woocommerce-gateway-amazon-payments-advanced' ), esc_url( 'http://php.net/manual/en/book.openssl.php' ), wc_apa()->ipn_handler->get_notify_url() ),
+				'description' => '',
 			),
 			'keys_json' => array(
 				'title'       => __( 'Paste your keys into the box', 'woocommerce-gateway-amazon-payments-advanced' ),
@@ -318,6 +318,8 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Payment_Gateway {
 			'advanced_configuration' => array(
 				'title'       => __( 'Advanced configurations', 'woocommerce-gateway-amazon-payments-advanced' ),
 				'type'        => 'title',
+				'description' => sprintf( __( 'To process payment the Optimal way complete your Seller Central configuration on plugin setup. From your seller Central home page, go to “Settings – Integration Settings”. In this page, please paste the URL below to the “Merchant URL” input field. <br />
+				 	<code>%2$s</code>', 'woocommerce-gateway-amazon-payments-advanced' ), esc_url( 'http://php.net/manual/en/book.openssl.php' ), wc_apa()->ipn_handler->get_notify_url() ),
 			),
 			'redirect_authentication' => array(
 				'title'       => __( 'Login Authorization Mode', 'woocommerce-gateway-amazon-payments-advanced' ),
@@ -804,6 +806,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Payment_Gateway {
 
 			// Stop execution if this is being processed by SCA.
 			if ( $is_sca ) {
+				wc_apa()->log( __METHOD__, sprintf( 'Info: SCA processing enabled. Transaction will be captured asynchronously' ) );
 				return array(
 					'result'   => 'success',
 					'redirect' => '',
@@ -836,8 +839,10 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Payment_Gateway {
 	/**
 	 * Checks payment_capture mode and process payment accordingly.
 	 *
-	 * @param WC_Order $order
-	 * @param string $amazon_reference_id
+	 * @param WC_Order $order               Order to process payment for.
+	 * @param string   $amazon_reference_id Associated Amazon reference ID.
+	 *
+	 * @throws Exception Declined transaction.
 	 */
 	protected function process_payment_capture( $order, $amazon_reference_id ) {
 
@@ -860,14 +865,24 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Payment_Gateway {
 	 * @param WC_Order $order
 	 * @param string $amazon_reference_id
 	 */
-	protected function process_async_auth( $order, $amazon_reference_id) {
+	protected function process_async_auth( $order, $amazon_reference_id ) {
 
 		update_post_meta( $order->get_id(), 'amazon_timed_out_transaction', true );
 		$order->update_status( 'on-hold', __( 'Transaction with Amazon Pay is currently being validated.', 'woocommerce-gateway-amazon-payments-advanced' ) );
 
 		// https://pay.amazon.com/it/developer/documentation/lpwa/201953810
 		// Make an ASYNC Authorize API call using a TransactionTimeout of 1440.
-		$this->process_payment_with_async_authorize( $order, $amazon_reference_id );
+		$response = $this->process_payment_with_async_authorize( $order, $amazon_reference_id );
+
+		$amazon_authorization_id = WC_Amazon_Payments_Advanced_API::get_auth_id_from_response( $response );
+		$args = array(
+			'order_id'                => $order->get_id(),
+			'amazon_authorization_id' => $amazon_authorization_id,
+		);
+		// Schedule action to check pending order next hour.
+		if ( false === as_next_scheduled_action( 'wcga_process_pending_syncro_payments', $args ) ) {
+			as_schedule_single_action( strtotime( 'next hour' ) , 'wcga_process_pending_syncro_payments', $args );
+		}
 	}
 
 	/**
@@ -906,6 +921,8 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Payment_Gateway {
 	 *
 	 * @param WC_Order $order               WC Order object.
 	 * @param string   $amazon_reference_id Amazon Order Reference ID.
+	 *
+	 * @throws Exception Declined transaction.
 	 */
 	protected function process_payment_with_authorize( $order, $amazon_reference_id ) {
 		wc_apa()->log( __METHOD__, 'Info: Trying to authorize payment in order reference ' . $amazon_reference_id );
@@ -972,6 +989,8 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Payment_Gateway {
 	 *
 	 * @param WC_Order $order               WC Order object.
 	 * @param string   $amazon_reference_id Amazon Order Reference ID.
+	 *
+	 * @throws Exception Declined transaction.
 	 */
 	protected function process_payment_with_capture( $order, $amazon_reference_id ) {
 		wc_apa()->log( __METHOD__, 'Info: Trying to capture payment in order reference ' . $amazon_reference_id );
@@ -1024,17 +1043,21 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Payment_Gateway {
 		$code = $result->get_error_code();
 		WC()->session->set( 'amazon_declined_code', $code );
 
-		if ( in_array( $code, array( 'TransactionTimedOut' ) ) ) {
+		// If the transaction timed out and async authorization is enabled then throw an exception here and don't set
+		// any of the session state related to declined orders. We'll let the calling code re-try by triggering an async
+		// authorization.
+		if ( in_array( $code, array( 'TransactionTimedOut' ) ) && 'async' === $this->authorization_mode ) {
 			$e = new Exception( $result->get_error_message() );
+
 			$e->transaction_timed_out = true;
 			throw $e;
 		}
 
 		WC()->session->set( 'reload_checkout', true );
-        if ( in_array( $code, array( 'AmazonRejected', 'ProcessingFailure' ) ) ) {
-            WC()->session->set( 'amazon_declined_order_id', $order_id );
-            WC()->session->set( 'amazon_declined_with_cancel_order', true );
-        }
+		if ( in_array( $code, array( 'AmazonRejected', 'ProcessingFailure', 'TransactionTimedOut' ) ) ) {
+			WC()->session->set( 'amazon_declined_order_id', $order_id );
+			WC()->session->set( 'amazon_declined_with_cancel_order', true );
+		}
 		throw new Exception( $result->get_error_message() );
 	}
 
@@ -1264,12 +1287,8 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Payment_Gateway {
 			// Reuse the shipping address information if no bespoke billing info.
 			$billing_address = $shipping_info;
 		} else {
-			$name = explode( ' ', ! empty( $buyer->Name ) ? (string) $buyer->Name : '' );
-
-			$billing_address = array(
-				'last_name'  => array_pop( $name ),
-				'first_name' => implode( ' ', $name ),
-			);
+			$name            = ! empty( $buyer->Name ) ? (string) $buyer->Name : '';
+			$billing_address = WC_Amazon_Payments_Advanced_API::format_name( $name );
 		}
 
 		$billing_address['email'] = (string) $buyer->Email;
@@ -1281,7 +1300,6 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Payment_Gateway {
 
 	/**
 	 * If AuthenticationStatus is hit, we need to finish payment process that has been stopped previously.
-	 *
 	 */
 	public function handle_sca_url_processing() {
 		if ( ! isset( $_GET['AuthenticationStatus'] ) ) {
@@ -1296,6 +1314,11 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Payment_Gateway {
 		$order               = wc_get_order( $order_id );
 		$amazon_reference_id = $order->get_meta( 'amazon_reference_id', true );
 		WC()->session->set( 'amazon_reference_id', $amazon_reference_id );
+
+		wc_apa()->log(
+			__METHOD__,
+			sprintf( 'Info: Continuing payment processing for order %s. Reference ID %s', $order_id, $amazon_reference_id )
+		);
 
 		$authorization_status = wc_clean( $_GET['AuthenticationStatus'] );
 		switch ( $authorization_status ) {

@@ -138,8 +138,8 @@ class WC_Amazon_Payments_Advanced_API {
 	 */
 	public static $get_public_keys_urls = array(
 		'us' => 'https://payments.amazon.com/register/getpublickey',
-		'gb' => 'https://payments-europe.amazon.com/register/getsigpublickey',
-		'eu' => 'https://payments-europe.amazon.com/register/getsigpublickey',
+		'gb' => 'https://payments-eu.amazon.com/register/getpublickey',
+		'eu' => 'https://payments-eu.amazon.com/register/getpublickey',
 		'jp' => '', // Not available in jp yet.
 	);
 
@@ -368,7 +368,10 @@ class WC_Amazon_Payments_Advanced_API {
 	 * @return bool
 	 */
 	public static function is_sca_region() {
-		return ( 'eu' === self::get_region() || 'gb' === self::get_region() );
+		return apply_filters(
+			'woocommerce_amazon_payments_is_sca_region',
+			( 'eu' === self::get_region() || 'gb' === self::get_region() )
+		);
 	}
 
 	/**
@@ -461,6 +464,16 @@ class WC_Amazon_Payments_Advanced_API {
 	public static function get_selected_currencies() {
 		$settings = self::get_settings();
 		return isset( $settings['currencies_supported'] ) ? $settings['currencies_supported'] : array();
+	}
+
+	/**
+	 * Returns the current value for the authorization mode setting.
+	 *
+	 * @return array
+	 */
+	public static function get_authorization_mode() {
+		$settings = self::get_settings();
+		return $settings['authorization_mode'];
 	}
 
 	/**
@@ -767,7 +780,7 @@ class WC_Amazon_Payments_Advanced_API {
 
 		$response = self::request( self::get_authorize_request_args( $order, $args ) );
 
-		// @codingStandardsIgnoreStart
+		// phpcs:disable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 		if ( isset( $response->Error->Message ) ) {
 			$code = isset( $response->Error->Code ) ? (string) $response->Error->Code : 'amazon_error_response';
 			return new WP_Error( $code, (string) $response->Error->Message );
@@ -783,6 +796,16 @@ class WC_Amazon_Payments_Advanced_API {
 					return new WP_Error( $code, __( 'The selected payment method was declined. Please try different payment method.', 'woocommerce-gateway-amazon-payments-advanced' ) );
 				case 'AmazonRejected':
 				case 'ProcessingFailure':
+				case 'TransactionTimedOut':
+					// If the transaction timed out and async authorization is enabled then just return here, leaving
+					// the transaction pending. We'll let the calling code trigger an async authorization.
+					$authorization_mode = self::get_authorization_mode();
+					if ( 'TransactionTimedOut' === $code && 'async' === $authorization_mode ) {
+						return new WP_Error( $code );
+					}
+
+					// Now we know that we definitely want to cancel the order reference, let's do that and return an
+					// appropriate error message.
 					$result = self::cancel_order_reference( $order, $code );
 
 					// Invalid order or missing order reference which unlikely
@@ -807,11 +830,9 @@ class WC_Amazon_Payments_Advanced_API {
 
 					/* translators: placeholder is redirect URL */
 					return new WP_Error( $code, sprintf( __( 'There was a problem with the selected payment method. Transaction was declined and order will be cancelled. You will be redirected to cart page automatically, if not please click <a href="%s">here</a>.', 'woocommerce-gateway-amazon-payments-advanced' ), $redirect_url ) );
-				case 'TransactionTimedOut':
-					return new WP_Error( $code );
 			}
 		}
-		// @codingStandardsIgnoreEnd
+		// phpcs:enable
 
 		return $response;
 	}
@@ -1092,6 +1113,96 @@ class WC_Amazon_Payments_Advanced_API {
 	}
 
 	/**
+	 * Handle the result of an sync authorization request.
+	 * 
+	 *
+	 * @param object       $result         IPN payload.
+	 * @param int|WC_Order $order          Order object.
+	 *
+	 * @return string Authorization status.
+	 */
+	public static function handle_synch_payment_authorization_payload( $response , $order, $auth_id = false ) {
+		$order = is_int( $order ) ? wc_get_order( $order ) : $order;
+
+		$order_id = wc_apa_get_order_prop( $order, 'id' );
+
+		update_post_meta( $order_id, 'amazon_authorization_id', $auth_id );
+
+		$authorization_status = self::get_auth_state_from_reponse( $response );
+		wc_apa()->log(
+			__METHOD__,
+			sprintf( 'Found authorization status of %s on pending synchronous payment', $authorization_status )
+		);
+
+		switch ( $authorization_status ) {
+			case 'open':
+				// Updating amazon_authorization_state
+				update_post_meta( $order_id, 'amazon_authorization_state', 'Open' );
+				// Delete amazon_timed_out_transaction meta
+				delete_post_meta( $order_id, 'amazon_timed_out_transaction' );
+				$order->add_order_note( sprintf( __( 'Authorized (Auth ID: %s)', 'woocommerce-gateway-amazon-payments-advanced' ), $auth_id ) );
+				$order->add_order_note( __( 'Amazon order opened. Use the "Amazon Pay" box to authorize and/or capture payment. Authorized payments must be captured within 7 days.', 'woocommerce-gateway-amazon-payments-advanced' ) );
+				break;
+			case 'closed':
+				update_post_meta( $order_id, 'amazon_capture_id', str_replace( '-A', '-C', $auth_id ) );
+				update_post_meta( $order_id, 'amazon_authorization_state', $authorization_status );
+				$order->add_order_note( sprintf( __( 'Captured (Auth ID: %s)', 'woocommerce-gateway-amazon-payments-advanced' ), str_replace( '-A', '-C', $auth_id ) ) );
+				$order->payment_complete();
+				// Delete amazon_timed_out_transaction meta
+				delete_post_meta( $order_id, 'amazon_timed_out_transaction' );
+				// Close order reference.
+				self::close_order_reference( $order_id );
+				break;
+			case 'declined':
+				$state_reason_code = self::get_auth_state_reason_code_from_response( $response );
+				if ( 'InvalidPaymentMethod' === $state_reason_code ) {
+					// Soft Decline
+					update_post_meta( $order_id, 'amazon_authorization_state', 'Suspended' );
+					$order->add_order_note( sprintf( __( 'Amazon Order Suspended. Email sent to customer to change its payment method.', 'woocommerce-gateway-amazon-payments-advanced' ), $auth_id ) );
+					$subject = __( 'Please update your payment information', 'woocommerce-gateway-amazon-payments-advanced' );
+					$message = wc_get_template_html( 'emails/soft-decline.php', array( 'order_id' => $order_id ), '', plugin_dir_path( __DIR__ ) . '/templates/' );
+					wc_apa()->log( __METHOD__, 'EMAILL ' . $message );
+					self::send_email_notification( $subject, $message, $order->get_billing_email() );
+				} elseif ( 'AmazonRejected' === $state_reason_code || 'ProcessingFailure' === $state_reason_code ) {
+					// Hard decline
+					$order->update_status( 'cancelled', sprintf( __( 'Order Declined with reason code: %s', 'woocommerce-gateway-amazon-payments-advanced' ), $state_reason_code ) );
+					// Hard Decline client's email.
+					$subject = __( 'Please contact us about your order', 'woocommerce-gateway-amazon-payments-advanced' );
+					$message = wc_get_template_html( 'emails/hard-decline.php', array(), '', plugin_dir_path( __DIR__ ) . '/templates/' );
+					self::send_email_notification( $subject, $message, $order->get_billing_email() );
+				} elseif ( 'TransactionTimedOut' === $state_reason_code ) {
+					if ( ! $order->meta_exists( 'amazon_timed_out_times' ) ) {
+						$order->update_meta_data( 'amazon_timed_out_times', 1 );
+						// Hard Decline
+						$order->update_status( 'cancelled', sprintf( __( 'Order Declined with reason code: %s', 'woocommerce-gateway-amazon-payments-advanced' ), $state_reason_code ) );
+						// Hard Decline client's email.
+						$subject = __( 'Please contact us about your order', 'woocommerce-gateway-amazon-payments-advanced' );
+						$message = wc_get_template_html( 'emails/hard-decline.php', array(), '', plugin_dir_path( __DIR__ ) . '/templates/' );
+						self::send_email_notification( $subject, $message, $order->get_billing_email() );
+						// Delete amazon_timed_out_transaction meta
+						$order->delete_meta_data( $order_id, 'amazon_timed_out_transaction' );
+						// Cancel amazon order.
+						self::cancel_order_reference( $order_id );
+					}
+					$order->save();
+				}
+				break;
+			case 'pending':
+				$args = array(
+					'order_id'                => $order->get_id(),
+					'amazon_authorization_id' => $auth_id,
+				);
+				// Schedule action to check pending order next hour.
+				$next_scheduled_action = as_next_scheduled_action( 'wcga_process_pending_syncro_payments', $args );
+				if ( false === $next_scheduled_action || true === $next_scheduled_action ) {
+					as_schedule_single_action( strtotime( 'next hour' ) , 'wcga_process_pending_syncro_payments', $args );
+				}
+				break;
+		}
+		return $authorization_status;
+	}
+
+	/**
 	 * Get Authorization ID from reesponse.
 	 *
 	 * @since 1.6.9
@@ -1135,6 +1246,8 @@ class WC_Amazon_Payments_Advanced_API {
 			$state = strtolower( (string) $response->AuthorizeResult->AuthorizationDetails->AuthorizationStatus->State );
 		} elseif ( isset( $response->AuthorizationDetails->AuthorizationStatus->State ) ) {
 			$state = strtolower( (string) $response->AuthorizationDetails->AuthorizationStatus->State );
+		} elseif ( isset( $response->GetAuthorizationDetailsResult->AuthorizationDetails->AuthorizationStatus->State ) ) {
+			$state = strtolower( (string) $response->GetAuthorizationDetailsResult->AuthorizationDetails->AuthorizationStatus->State );
 		}
 		// @codingStandardsIgnoreEnd
 
@@ -1161,6 +1274,8 @@ class WC_Amazon_Payments_Advanced_API {
 			$reason_code = (string) $response->AuthorizeResult->AuthorizationDetails->AuthorizationStatus->ReasonCode;
 		} elseif ( isset( $response->AuthorizationDetails->AuthorizationStatus->ReasonCode ) ) {
 			$reason_code = (string) $response->AuthorizationDetails->AuthorizationStatus->ReasonCode;
+		} elseif ( isset( $response->GetAuthorizationDetailsResult->AuthorizationDetails->AuthorizationStatus->ReasonCode ) ) {
+			$reason_code = (string) $response->GetAuthorizationDetailsResult->AuthorizationDetails->AuthorizationStatus->ReasonCode;
 		}
 		// @codingStandardsIgnoreEnd
 
@@ -1706,6 +1821,45 @@ class WC_Amazon_Payments_Advanced_API {
 	}
 
 	/**
+	 * Remove address fields that have a string value of "undefined".
+	 *
+	 * @param array $address Address object from Amazon Pay API.
+	 */
+	private static function remove_undefined_strings( $address ) {
+		$nodes_to_remove = array();
+		foreach ( $address->children() as $child ) {
+			if ( 'undefined' === (string) $child ) {
+				array_push( $nodes_to_remove, $child );
+			}
+		}
+		foreach ( $nodes_to_remove as $node ) {
+			unset( $node[0] );
+		}
+	}
+
+	/**
+	 * Format an Amazon Pay Name for WooCommerce.
+	 *
+	 * @param string $name Amazon Pay full name field.
+	 */
+	public static function format_name( $name ) {
+		// $name could be empty for non-Login app clients. Set both first and last name as '' in those cases.
+		if ( empty( $name ) ) {
+			return array(
+				'first_name' => '',
+				'last_name'  => '',
+			);
+		}
+		// Use fallback value for the last name to avoid field required errors.
+		$last_name_fallback = '.';
+		$names              = explode( ' ', $name );
+		return array(
+			'first_name' => array_shift( $names ),
+			'last_name'  => empty( $names ) ? $last_name_fallback : implode( ' ', $names ),
+		);
+	}
+
+	/**
 	 * Format an Amazon Pay Address DataType for WooCommerce.
 	 *
 	 * @see https://payments.amazon.com/documentation/apireference/201752430
@@ -1715,15 +1869,14 @@ class WC_Amazon_Payments_Advanced_API {
 	 * @return array Address formatted for WooCommerce.
 	 */
 	public static function format_address( $address ) {
-
-		$formatted = array();
+		// Some address fields could have a string value of "undefined", causing issues when formatting it.
+		self::remove_undefined_strings( $address );
 
 		// Get first and last names.
 		// @codingStandardsIgnoreStart
-		$address_name            = explode( ' ', ! empty( $address->Name ) ? (string) $address->Name : '' );
-		$formatted['last_name']  = array_pop( $address_name );
-		$formatted['first_name'] = implode( ' ', $address_name );
+		$address_name = ! empty( $address->Name ) ? (string) $address->Name : '';
 		// @codingStandardsIgnoreEnd
+		$formatted = self::format_name( $address_name );
 
 		// Special handling for German speaking countries.
 		//
@@ -1802,4 +1955,5 @@ class WC_Amazon_Payments_Advanced_API {
 		$message = $mailer->wrap_message( $subject, $message );
 		$mailer->send( $recipient, strip_tags( $subject ), $message );
 	}
+
 }

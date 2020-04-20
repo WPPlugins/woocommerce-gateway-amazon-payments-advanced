@@ -470,6 +470,8 @@ class WC_Amazon_Payments_Advanced_IPN_Handler {
 		$notification_data = $this->get_parsed_notification_data( $notification );
 		$order             = $this->get_order_from_notification_data( $notification['NotificationType'], $notification_data );
 
+		do_action( 'woocommerce_amazon_payments_advanced_handle_ipn_order', $order );
+
 		switch ( $notification['NotificationType'] ) {
 			case 'OrderReferenceNotification':
 				$this->handle_ipn_order_reference( $order, $notification_data );

@@ -1,5 +1,17 @@
 *** Amazon Pay Changelog ***
 
+= 1.12.0 2020-04-20 =
+* Add - Automatic key exchange on setup for GB and EU regions.
+* Add - Handling for manual encrypted key exchange.
+* Add - Pending transactions processed automatically even if the IPN isn't received.
+* Add - Additional server-side logging for SCA transactions.
+* Update - WC tested up to 4.0.
+* Update - WP tested up to 5.4.
+* Fix - Transaction timeout handling.
+* Fix - Orders are created without billing information.
+* Fix - Xero invoice exporting on order creation.
+* Fix - Users are created with empty address fields.
+
 = 1.11.1 2020-02-13 =
 * Fix - Properly encode URL string
 

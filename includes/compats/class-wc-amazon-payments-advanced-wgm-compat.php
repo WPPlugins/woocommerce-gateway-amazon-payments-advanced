@@ -155,12 +155,8 @@ class WC_Amazon_Payments_Advanced_WGM_Compat {
 			$billing_address = $shipping_info;
 
 		} else {
-			$name = explode( ' ', ! empty( $buyer->Name ) ? (string) $buyer->Name : '' );
-
-			$billing_address = array(
-				'last_name'  => array_pop( $name ),
-				'first_name' => implode( ' ', $name ),
-			);
+			$name            = ! empty( $buyer->Name ) ? (string) $buyer->Name : '';
+			$billing_address = WC_Amazon_Payments_Advanced_API::format_name( $name );
 		}
 
 		$billing_address['email'] = (string) $buyer->Email;

@@ -628,10 +628,23 @@ class WC_Gateway_Amazon_Payments_Advanced_Subscriptions extends WC_Gateway_Amazo
 			return parent::get_amazon_order_details( $amazon_reference_id );
 		}
 
-		$response = WC_Amazon_Payments_Advanced_API::request( array(
+		$request_args = array(
 			'Action'                   => 'GetBillingAgreementDetails',
 			'AmazonBillingAgreementId' => $amazon_reference_id,
-		) );
+		);
+
+		/**
+		 * Full address information is available to the 'GetOrderReferenceDetails' call when we're in
+		 * "login app" mode and we pass the AddressConsentToken to the API.
+		 *
+		 * @see the "Getting the Shipping Address" section here: https://payments.amazon.com/documentation/lpwa/201749990
+		 */
+		$settings = WC_Amazon_Payments_Advanced_API::get_settings();
+		if ( 'yes' === $settings['enable_login_app'] ) {
+			$request_args['AddressConsentToken'] = WC_Amazon_Payments_Advanced_API::get_access_token();
+		}
+
+		$response = WC_Amazon_Payments_Advanced_API::request( $request_args );
 
 		// @codingStandardsIgnoreStart
 		if ( ! is_wp_error( $response ) && isset( $response->GetBillingAgreementDetailsResult->BillingAgreementDetails ) ) {

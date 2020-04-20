@@ -1,17 +1,19 @@
 === WooCommerce Amazon Pay ===
 Contributors: automattic, woothemes, akeda, jeffstieler, mikejolley, bor0, claudiosanches, royho, jamesrrodger, laurendavissmith001, dwainm, danreylop
-Tags: woocommerce, amazon pay, checkout
+Tags: woocommerce, amazon, checkout, payments, e-commerce, ecommerce
 Requires at least: 4.4
-Tested up to: 5.3
-Stable tag: 1.11.1
+Tested up to: 5.4
+Stable tag: 1.12.0
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
+
+Install the Amazon Pay plugin for your WooCommerce store and take advantage of a seamless checkout experience
+
+== Description ==
 
 Amazon Pay makes it simple for hundreds of millions of Amazon customers around the globe to shop on your website or app using their existing Amazon accounts. Customers can conveniently checkout without leaving your site or creating a new account.
 
 Take your business to the next level leveraging two decades of Amazon eCommerce innovation. Amazon Pay can help you acquire and retain new customers, increase conversions and reduce cart abandonment.
-
-== Description ==
 
 = Information and Requirements =
 
@@ -58,6 +60,18 @@ Automatic updates should work like a charm; as always though, ensure you backup 
 2. Picking billing and shipping addresses on the checkout page.
 
 == Changelog ==
+
+= 1.12.0 - 2020-04-20 =
+* Add - Automatic key exchange on setup for GB and EU regions.
+* Add - Handling for manual encrypted key exchange.
+* Add - Pending transactions processed automatically even if the IPN isn't received.
+* Add - Additional server-side logging for SCA transactions.
+* Update - WC tested up to 4.0.
+* Update - WP tested up to 5.4.
+* Fix - Transaction timeout handling.
+* Fix - Orders are created without billing information.
+* Fix - Xero invoice exporting on order creation.
+* Fix - Users are created with empty address fields.
 
 = 1.11.1 - 2020-02-13 =
 * Fix - Properly encode URL string

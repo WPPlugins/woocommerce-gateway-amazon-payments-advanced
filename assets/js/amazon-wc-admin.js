@@ -49,7 +49,7 @@
 
 			wc_simple_path_form.create_form();
 			wc_simple_path_form.payment_region_input.on( 'change', this.payment_region_on_change );
-			wc_simple_path_form.json_key_input.on( 'change paste keyup', this.json_key_on_change );
+			wc_simple_path_form.json_key_input.on( 'change', this.json_key_on_change );
 			wc_simple_path_form.register_now_link.on( 'click', this.register_link_on_click );
 		},
 		payment_region_on_change: function() {
@@ -74,23 +74,84 @@
 			try {
 				var json_value = $.parseJSON( $( this ).val() );
 				wc_simple_path_form.json_key_input.removeClass( 'json_key_error' );
-				wc_simple_path_form.json_key_input.addClass( 'json_key_valid' );
+
+				if ( json_value.encryptedKey ) {
+					// Halt polling, we don't want to reload the page since we are doing it manually.
+					wc_simple_path_form.poll_timer = false;
+					// Start manual decrypt process.
+					return wc_simple_path_form.json_encrypted_on_change( json_value );
+				}
 
 				// Setting Values
-				//Seller Id
-				$( '#woocommerce_amazon_payments_advanced_seller_id' ).val( json_value.merchant_id );
-				//MWS Access Key
-				$( '#woocommerce_amazon_payments_advanced_mws_access_key' ).val( json_value.access_key );
-				//MWS Secret Key
-				$( '#woocommerce_amazon_payments_advanced_secret_key' ).val( json_value.secret_key );
-				// App Client Id
-				$( '#woocommerce_amazon_payments_advanced_app_client_id' ).val( json_value.client_id );
-				// App Client Secret
-				$( '#woocommerce_amazon_payments_advanced_app_client_secret' ).val( json_value.client_secret );
+				wc_simple_path_form.set_credentials_values(
+					json_value.merchant_id,
+					json_value.access_key,
+					json_value.secret_key,
+					json_value.client_id,
+					json_value.client_secret
+				);
+				wc_simple_path_form.json_key_input.addClass( 'json_key_valid' );
+
 			} catch (err) {
 				wc_simple_path_form.json_key_input.removeClass( 'json_key_valid' );
 				wc_simple_path_form.json_key_input.addClass( 'json_key_error' );
 			}
+		},
+		json_encrypted_on_change: function(json_value) {
+			$.ajax(
+				{
+					url:     amazon_admin_params.ajax_url,
+					data:    {
+						'action' : 'amazon_manual_exchange',
+						'nonce' : amazon_admin_params.manual_exchange_nonce,
+						'data' : json_value,
+						'region': wc_simple_path_form.payment_region_input.val()
+					},
+					type:    'POST',
+					success: function( result ) {
+						try {
+							var json_value = $.parseJSON( result.data );
+
+							// Set Credentials.
+							wc_simple_path_form.set_credentials_values(
+								json_value.merchant_id,
+								json_value.access_key,
+								json_value.secret_key,
+								json_value.client_id,
+								json_value.client_secret
+							);
+
+							wc_simple_path_form.json_key_input.val( result.data );
+							wc_simple_path_form.json_key_input.removeClass( 'json_key_error' );
+							wc_simple_path_form.json_key_input.addClass( 'json_key_valid' );
+
+						} catch (err) {
+							wc_simple_path_form.json_key_input.removeClass( 'json_key_valid' );
+							wc_simple_path_form.json_key_input.addClass( 'json_key_error' );
+							wc_simple_path_form.poll_timer = true; // Turn it to not false, so it's starts polling immediately
+							wc_simple_path_form.poll_for_keys();
+						}
+					},
+					error: function () {
+						wc_simple_path_form.json_key_input.removeClass( 'json_key_valid' );
+						wc_simple_path_form.json_key_input.addClass( 'json_key_error' );
+						wc_simple_path_form.poll_timer = true; // Turn it to not false, so it's starts polling immediately
+						wc_simple_path_form.poll_for_keys();
+					}
+				}
+			);
+		},
+		set_credentials_values: function(merchant_id, access_key, secret_key, client_id, client_secret) {
+			//Seller Id
+			$( '#woocommerce_amazon_payments_advanced_seller_id' ).val( merchant_id );
+			//MWS Access Key
+			$( '#woocommerce_amazon_payments_advanced_mws_access_key' ).val( access_key );
+			//MWS Secret Key
+			$( '#woocommerce_amazon_payments_advanced_secret_key' ).val( secret_key );
+			// App Client Id
+			$( '#woocommerce_amazon_payments_advanced_app_client_id' ).val( client_id );
+			// App Client Secret
+			$( '#woocommerce_amazon_payments_advanced_app_client_secret' ).val( client_secret );
 		},
 		register_link_on_click: function() {
 			// Trigger simple path form on all regions except JP.
@@ -226,6 +287,10 @@
 						if ( '1' === result ) {
 							location.reload();
 						} else {
+							// Halt Polling.
+							if (false === wc_simple_path_form.poll_timer) {
+								return;
+							}
 							wc_simple_path_form.poll_timer = setTimeout( wc_simple_path_form.poll_for_keys, wc_simple_path_form.poll_interval );
 						}
 					}

@@ -32,6 +32,8 @@ class WC_Amazon_Payments_Advanced_Simple_Path_Handler {
 	public function __construct() {
 		// Handles Simple Path request from Amazon.
 		add_action( 'woocommerce_api_' . self::ENDPOINT_URL, array( $this, 'check_simple_path_request' ) );
+		// Handles manual encrypted key exchange.
+		add_action( 'wp_ajax_amazon_manual_exchange', array( $this, 'check_simple_path_ajax_request' ) );
 	}
 
 
@@ -44,12 +46,26 @@ class WC_Amazon_Payments_Advanced_Simple_Path_Handler {
 		parse_str( $raw_post_data, $body );
 
 		try {
-			$payload        = ( isset( $body['payload'] ) ) ? json_decode( $body['payload'] ) : false;
+			$payload = array();
+			if ( isset( $body['payload'] ) ) {
+				$payload = json_decode( $body['payload'], true );
+			}
+			$payload = (object) filter_var_array(
+				$payload,
+				array(
+					'encryptedKey' => FILTER_SANITIZE_STRING,
+					'encryptedPayload' => FILTER_SANITIZE_STRING,
+					'iv' => FILTER_SANITIZE_STRING,
+					'sigKeyID' => FILTER_SANITIZE_STRING,
+					'signature' => FILTER_SANITIZE_STRING,
+				),
+				true
+			);
 			$payload_verify = ( $payload ) ? clone $payload : false;
 
 			// Validate JSON payload
 			if ( ! isset( $payload->encryptedKey, $payload->encryptedPayload, $payload->iv, $payload->sigKeyID, $payload->signature ) ) {
-				throw new Exception( 'Unable to import Amazon keys. Please verify your JSON format and values.' );
+				throw new Exception( esc_html__( 'Unable to import Amazon keys. Please verify your JSON format and values.', 'woocommerce-gateway-amazon-payments-advanced' ) );
 			}
 
 			// URL decode values
@@ -70,14 +86,75 @@ class WC_Amazon_Payments_Advanced_Simple_Path_Handler {
 			}
 		} catch ( Exception $e ) {
 			wc_apa()->log( __METHOD__, 'Failed to handle automatic key exchange request: ' . $e->getMessage() );
-			wp_die(
-				$e->getMessage(),
-				'Bad request',
+			wp_send_json(
 				array(
-					'response' => 400,
-				)
+					'result' => 'error',
+					'message' => esc_html__( 'Bad request.', 'woocommerce-gateway-amazon-payments-advanced' ) . ' ' . $e->getMessage(),
+				),
+				400
 			);
 		}
+	}
+
+	/**
+	 * Get encrypted payload from manual copy, decrypt it and return/save it.
+	 */
+	public function check_simple_path_ajax_request() {
+		check_ajax_referer( 'amazon_pay_manual_exchange', 'nonce' );
+
+		try {
+			$payload = array();
+			if ( isset( $_POST['data'] ) ) {
+				$payload = $_POST['data'];
+			}
+			$payload = (object) filter_var_array(
+				$payload,
+				array(
+					'encryptedKey' => FILTER_SANITIZE_STRING,
+					'encryptedPayload' => FILTER_SANITIZE_STRING,
+					'iv' => FILTER_SANITIZE_STRING,
+					'sigKeyID' => FILTER_SANITIZE_STRING,
+					'signature' => FILTER_SANITIZE_STRING,
+				),
+				true
+			);
+			$payment_region = isset( $_POST['region'] ) ? filter_input( INPUT_POST, 'region', FILTER_SANITIZE_STRING ) : 'us';
+
+			// Validate payload
+			if ( ! isset( $payload->encryptedKey, $payload->encryptedPayload, $payload->iv, $payload->sigKeyID, $payload->signature ) ) {
+				throw new Exception( esc_html__( 'Incomplete payload.', 'woocommerce-gateway-amazon-payments-advanced' ) );
+			}
+
+			$payload_verify = ( $payload ) ? clone $payload : false;
+			// URL decode values
+			foreach ( $payload as $key => $value ) {
+				$payload->$key = rawurldecode( $value );
+			}
+
+			if ( $this->validate_public_key_from_payload( $payload, $payload_verify, $payment_region ) ) {
+				$decrypted_key = $this->decrypt_encrypted_key_from_payload( $payload );
+				$final_payload = $this->mcrypt_decrypt_alternative( $payload, $decrypted_key );
+
+				if ( ! empty( $final_payload ) ) {
+					$this->save_payload( $final_payload );
+					$this->destroy_keys();
+					wp_send_json_success( $final_payload, 200 );
+				} else {
+					wc_apa()->log( __METHOD__, 'Failed to handle manual key exchange request: Empty message after decrypt' );
+					wp_send_json_error(
+						new WP_Error( 'invalid_payload', esc_html__( 'Bad request. Invalid Payload.', 'woocommerce-gateway-amazon-payments-advanced' ) ),
+						400
+					);
+				}
+			}
+		} catch ( Exception $e ) {
+			wc_apa()->log( __METHOD__, 'Failed to handle manual key exchange request: ' . $e->getMessage() );
+			wp_send_json_error(
+				new WP_Error( 'invalid_payload', esc_html__( 'Bad request.', 'woocommerce-gateway-amazon-payments-advanced' ) . ' ' . $e->getMessage() ),
+				400
+			);
+		}
+
 	}
 
 	/**
@@ -114,7 +191,7 @@ class WC_Amazon_Payments_Advanced_Simple_Path_Handler {
 		) {
 			return true;
 		}
-		throw new Exception( 'Request not coming from Amazon' );
+		throw new Exception( esc_html__( 'Request not coming from Amazon', 'woocommerce-gateway-amazon-payments-advanced' ) );
 	}
 
 	/**
@@ -175,14 +252,20 @@ class WC_Amazon_Payments_Advanced_Simple_Path_Handler {
 	 * @throws Exception
 	 */
 	public function get_amazon_public_key( $region, $sigkey_id ) {
+		if ( ! isset( WC_Amazon_Payments_Advanced_API::$get_public_keys_urls[ $region ] ) ) {
+			throw new Exception( esc_html__( 'Invalid region.', 'woocommerce-gateway-amazon-payments-advanced' ) );
+		}
+
 		$url = add_query_arg(
 			array(
 				'sigkey_id' => $sigkey_id,
-			), WC_Amazon_Payments_Advanced_API::$get_public_keys_urls[ $region ]
+			),
+			WC_Amazon_Payments_Advanced_API::$get_public_keys_urls[ $region ]
 		);
 
 		$response = wp_remote_get(
-			$url, array(
+			$url,
+			array(
 				'maxredirects' => 2,
 				'timeout'      => 30,
 			)
@@ -240,7 +323,7 @@ class WC_Amazon_Payments_Advanced_Simple_Path_Handler {
 	protected function generate_keys( $public = false ) {
 
 		if ( ! function_exists( 'openssl_pkey_new' ) || ! function_exists( 'openssl_verify' ) ) {
-			throw new Exception( 'OpenSSL extension is not available in your server.' );
+			throw new Exception( esc_html__( 'OpenSSL extension is not available in your server.', 'woocommerce-gateway-amazon-payments-advanced' ) );
 		}
 		$keys = openssl_pkey_new(
 			array(
