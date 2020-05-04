@@ -3,7 +3,7 @@ Contributors: automattic, woothemes, akeda, jeffstieler, mikejolley, bor0, claud
 Tags: woocommerce, amazon, checkout, payments, e-commerce, ecommerce
 Requires at least: 4.4
 Tested up to: 5.4
-Stable tag: 1.12.0
+Stable tag: 1.12.1
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -60,6 +60,9 @@ Automatic updates should work like a charm; as always though, ensure you backup 
 2. Picking billing and shipping addresses on the checkout page.
 
 == Changelog ==
+
+= 1.12.1 - 2020-05-04 =
+* Update - WC tested up to 4.1.
 
 = 1.12.0 - 2020-04-20 =
 * Add - Automatic key exchange on setup for GB and EU regions.
