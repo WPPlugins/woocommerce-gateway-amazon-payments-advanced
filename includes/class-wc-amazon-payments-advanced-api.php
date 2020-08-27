@@ -1826,6 +1826,9 @@ class WC_Amazon_Payments_Advanced_API {
 	 * @param array $address Address object from Amazon Pay API.
 	 */
 	private static function remove_undefined_strings( $address ) {
+		if ( ! $address instanceof SimpleXMLElement ) {
+			return;
+		}
 		$nodes_to_remove = array();
 		foreach ( $address->children() as $child ) {
 			if ( 'undefined' === (string) $child ) {
