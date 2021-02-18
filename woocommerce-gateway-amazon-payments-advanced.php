@@ -1,30 +1,25 @@
 <?php
-/**
- * Main class and core functions.
- *
- * @package WC_Gateway_Amazon_Pay
- */
-
 /*
  * Plugin Name: WooCommerce Amazon Pay
  * Plugin URI: https://woocommerce.com/products/pay-with-amazon/
  * Description: Amazon Pay is embedded directly into your existing web site, and all the buyer interactions with Amazon Pay and Login with Amazon take place in embedded widgets so that the buyer never leaves your site. Buyers can log in using their Amazon account, select a shipping address and payment method, and then confirm their order. Requires an Amazon Pay seller account and supports USA, UK, Germany, France, Italy, Spain, Luxembourg, the Netherlands, Sweden, Portugal, Hungary, Denmark, and Japan.
- * Version: 1.12.2
  * Author: WooCommerce
  * Author URI: https://woocommerce.com
- *
  * Text Domain: woocommerce-gateway-amazon-payments-advanced
  * Domain Path: /languages/
- * Tested up to: 5.4
- * WC tested up to: 4.1
+ * Tested up to: 5.6
+ * WC tested up to: 5.0
  * WC requires at least: 2.6
+ * Version: 1.13.0
  *
- * Copyright: © 2020 WooCommerce
+ * Copyright: © 2021 WooCommerce
  * License: GNU General Public License v3.0
  * License URI: http://www.gnu.org/licenses/gpl-3.0.html
+ *
+ * @package WC_Gateway_Amazon_Pay
  */
 
-define( 'WC_AMAZON_PAY_VERSION', '1.12.2' );
+define( 'WC_AMAZON_PAY_VERSION', '1.13.0' ); // WRCS: DEFINED_VERSION.
 
 /**
  * Amazon Pay main class
@@ -186,6 +181,8 @@ class WC_Amazon_Payments_Advanced {
 		add_action( 'wp_ajax_amazon_get_order_reference', array( $this, 'ajax_get_order_reference' ) );
 		add_action( 'wp_ajax_nopriv_amazon_get_order_reference', array( $this, 'ajax_get_order_reference' ) );
 
+		// WC Subscription Hook
+		add_filter( 'woocommerce_subscriptions_process_payment_for_change_method_via_pay_shortcode', array( $this, 'filter_payment_method_changed_result' ), 10, 2 );
 	}
 
 	/**
@@ -501,6 +498,7 @@ class WC_Amazon_Payments_Advanced {
 		// Don't try to render the Amazon widgets if we don't have the prerequisites
 		// for each mode.
 		if ( ( ! $enable_login_app && empty( $this->reference_id ) ) || ( $enable_login_app && empty( $this->access_token ) ) ) {
+			add_filter( 'woocommerce_available_payment_gateways', array( $this, 'remove_amazon_gateway' ) );
 			return;
 		}
 
@@ -789,11 +787,25 @@ class WC_Amazon_Payments_Advanced {
 		return $methods;
 	}
 
+	public function get_amazon_payments_checkout_url() {
+		$url = get_permalink( wc_get_page_id( 'checkout' ) );
+		if ( empty( $url ) ) {
+			$url = trailingslashit( home_url() );
+		}
+		$url = add_query_arg( array( 'amazon_payments_advanced' => 'true' ), $url );
+		return $url;
+	}
+
+	public function get_amazon_payments_clean_logout_url() {
+		$url = add_query_arg( array( 'amazon_payments_advanced' => 'true', 'amazon_logout' => false ) );
+		return $url;
+	}
+
 	/**
 	 * Init Amazon login app widget.
 	 */
 	public function init_amazon_login_app_widget() {
-		$redirect_page = is_cart() ? add_query_arg( 'amazon_payments_advanced', 'true', get_permalink( wc_get_page_id( 'checkout' ) ) ) : add_query_arg( array( 'amazon_payments_advanced' => 'true', 'amazon_logout' => false ) );
+		$redirect_page = is_cart() ? $this->get_amazon_payments_checkout_url() : $this->get_amazon_payments_clean_logout_url();
 		?>
 		<script type='text/javascript'>
 		  	function getURLParameter(name, source) {
@@ -851,7 +863,7 @@ class WC_Amazon_Payments_Advanced {
 			'ajax_url'              => admin_url( 'admin-ajax.php' ),
 			'credentials_nonce'     => wp_create_nonce( 'amazon_pay_check_credentials' ),
 			'manual_exchange_nonce' => wp_create_nonce( 'amazon_pay_manual_exchange' ),
-			'login_redirect_url'    => add_query_arg( 'amazon_payments_advanced', 'true', get_permalink( wc_get_page_id( 'checkout' ) ) ),
+			'login_redirect_url'    => $this->get_amazon_payments_checkout_url(),
 		);
 
 		wp_register_script( 'amazon_payments_admin', plugins_url( 'assets/js/amazon-wc-admin' . $js_suffix, __FILE__ ), array(), $this->version, true );
@@ -883,7 +895,7 @@ class WC_Amazon_Payments_Advanced {
 		wp_enqueue_script( 'amazon_payments_advanced_widgets', WC_Amazon_Payments_Advanced_API::get_widgets_url(), array(), $this->version, true );
 		wp_enqueue_script( 'amazon_payments_advanced', plugins_url( 'assets/js/amazon-' . $type . '-widgets' . $js_suffix, __FILE__ ), array(), $this->version, true );
 
-		$redirect_page = is_cart() ? add_query_arg( 'amazon_payments_advanced', 'true', get_permalink( wc_get_page_id( 'checkout' ) ) ) : add_query_arg( array( 'amazon_payments_advanced' => 'true', 'amazon_logout' => false ) );
+		$redirect_page = is_cart() ? $this->get_amazon_payments_checkout_url() : $this->get_amazon_payments_clean_logout_url();
 
 		$params = array(
 			'ajax_url'              => admin_url( 'admin-ajax.php' ),
@@ -1102,6 +1114,24 @@ class WC_Amazon_Payments_Advanced {
 
 		return $fragments;
 
+	}
+
+	/**
+	 * Remove amazon gateway.
+	 *
+	 * @param $gateways
+	 *
+	 * @return array
+	 */
+	public function remove_amazon_gateway( $gateways ) {
+
+		foreach ( $gateways as $gateway_key => $gateway ) {
+			if ( 'amazon_payments_advanced' === $gateway_key ) {
+				unset( $gateways[ $gateway_key ] );
+			}
+		}
+
+		return $gateways;
 	}
 
 	/**
@@ -1401,13 +1431,19 @@ class WC_Amazon_Payments_Advanced {
 	 *
 	 * @return string Amazon logout URL
 	 */
-	public function get_amazon_logout_url() {
+	public function get_amazon_logout_url( $url = null ) {
+		if ( empty( $url ) ) {
+			$url = get_permalink( wc_get_page_id( 'checkout' ) );
+		}
+		if ( empty( $url ) ) {
+			$url = trailingslashit( home_url() );
+		}
 		return add_query_arg(
 			array(
 				'amazon_payments_advanced' => 'true',
 				'amazon_logout'            => 'true',
 			),
-			get_permalink( wc_get_page_id( 'checkout' ) )
+			$url
 		);
 	}
 
@@ -1638,6 +1674,21 @@ class WC_Amazon_Payments_Advanced {
 	 */
 	private function get_settings_url() {
 		return admin_url( 'admin.php?page=wc-settings&tab=checkout&section=amazon_payments_advanced' );
+	}
+
+	/**
+	 * Set redirect URL if the result redirect URL is empty
+	 *
+	 * @param mixed $result
+	 * @param WC_Subscription $subscription
+	 *
+	 * @return mixed
+	 */
+	public function filter_payment_method_changed_result( $result, $subscription ) {
+		if ( empty( $result['redirect'] ) && ! empty( $subscription ) && method_exists( $subscription, 'get_view_order_url' ) ) {
+			$result['redirect'] = $subscription->get_view_order_url();
+		}
+		return $result;
 	}
 }
 
