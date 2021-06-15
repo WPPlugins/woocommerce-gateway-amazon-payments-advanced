@@ -2,10 +2,10 @@
 # This file is distributed under the GNU General Public License v3.0.
 msgid ""
 msgstr ""
-"Project-Id-Version: WooCommerce Amazon Pay 2.0.2\n"
+"Project-Id-Version: WooCommerce Amazon Pay 2.0.3\n"
 "Report-Msgid-Bugs-To: "
 "https://wordpress.org/support/plugin/woocommerce-gateway-amazon-pay\n"
-"POT-Creation-Date: 2021-05-26 12:50:48+00:00\n"
+"POT-Creation-Date: 2021-06-15 13:37:07+00:00\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -254,11 +254,11 @@ msgstr ""
 msgid "Error: You must add the private key file."
 msgstr ""
 
-#: includes/class-wc-amazon-payments-advanced-api.php:339
+#: includes/class-wc-amazon-payments-advanced-api.php:340
 msgid "Error while getting checkout session."
 msgstr ""
 
-#: includes/class-wc-amazon-payments-advanced-api.php:684
+#: includes/class-wc-amazon-payments-advanced-api.php:685
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:697
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:187
 #. translators: Plugin version
@@ -479,12 +479,12 @@ msgid ""
 msgstr ""
 
 #: includes/class-wc-gateway-amazon-payments-advanced-abstract.php:371
-#: includes/class-wc-gateway-amazon-payments-advanced-subscriptions.php:153
+#: includes/class-wc-gateway-amazon-payments-advanced-subscriptions.php:154
 msgid "Yes"
 msgstr ""
 
 #: includes/class-wc-gateway-amazon-payments-advanced-abstract.php:372
-#: includes/class-wc-gateway-amazon-payments-advanced-subscriptions.php:154
+#: includes/class-wc-gateway-amazon-payments-advanced-subscriptions.php:155
 msgid "No"
 msgstr ""
 
@@ -825,116 +825,116 @@ msgstr ""
 msgid "Amazon Payments Advanced data within %2$s %1$s has been removed."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced-subscriptions.php:147
+#: includes/class-wc-gateway-amazon-payments-advanced-subscriptions.php:148
 msgid "Subscriptions support"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced-subscriptions.php:148
+#: includes/class-wc-gateway-amazon-payments-advanced-subscriptions.php:149
 msgid ""
 "Enable Subscriptions for carts that contain Subscription items (requires "
 "WooCommerce Subscriptions to be installed)"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced-subscriptions.php:150
+#: includes/class-wc-gateway-amazon-payments-advanced-subscriptions.php:151
 msgid ""
 "This will enable support for Subscriptions and make transactions more "
 "securely"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced-subscriptions.php:554
+#: includes/class-wc-gateway-amazon-payments-advanced-subscriptions.php:555
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:608
 #. translators: 1) Reason.
 msgid "Amazon Pay subscription renewal failed - %s"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:176
+#: includes/class-wc-gateway-amazon-payments-advanced.php:180
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1844
 msgid "Shipping details"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:278
+#: includes/class-wc-gateway-amazon-payments-advanced.php:282
 msgid "OR"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:405
+#: includes/class-wc-gateway-amazon-payments-advanced.php:409
 msgid ""
 "You did not enter the password to validate your account. If you want, you "
 "can continue as guest."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:411
+#: includes/class-wc-gateway-amazon-payments-advanced.php:415
 msgid ""
 "The password you entered did not match the one on the account. Try again, "
 "or continue as guest."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:460
+#: includes/class-wc-gateway-amazon-payments-advanced.php:464
 msgid ""
 "An account with your Amazon Pay email address exists already. Is that you? "
 "If so, enter your password below."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:520
+#: includes/class-wc-gateway-amazon-payments-advanced.php:524
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:123
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1203
 msgid "Have an Amazon account?"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:535
+#: includes/class-wc-gateway-amazon-payments-advanced.php:539
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1206
 msgid "You're logged in with your Amazon Account."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:535
+#: includes/class-wc-gateway-amazon-payments-advanced.php:539
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1206
 msgid "Log out &raquo;"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:641
+#: includes/class-wc-gateway-amazon-payments-advanced.php:645
 msgid "There was an error after returning from Amazon. Please try again."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:823
+#: includes/class-wc-gateway-amazon-payments-advanced.php:827
 msgid "Password"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:868
+#: includes/class-wc-gateway-amazon-payments-advanced.php:872
 msgid "Change"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:870
+#: includes/class-wc-gateway-amazon-payments-advanced.php:874
 msgid "Select"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:872
+#: includes/class-wc-gateway-amazon-payments-advanced.php:876
 msgid "Your selected Amazon payment method"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:881
+#: includes/class-wc-gateway-amazon-payments-advanced.php:885
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1246
 msgid "Payment Method"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:903
+#: includes/class-wc-gateway-amazon-payments-advanced.php:907
 msgid "Billing Address"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:927
+#: includes/class-wc-gateway-amazon-payments-advanced.php:931
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1226
 msgid "Shipping Address"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:993
+#: includes/class-wc-gateway-amazon-payments-advanced.php:997
 msgid "Link Amazon Pay Account"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:998
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1002
 msgid ""
 "By checking this box, every time you will log in with the same Amazon "
 "account, you will also be logged in with your existing shop account."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1152
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1156
 #: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:806
 #: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:977
 #: includes/legacy/class-wc-amazon-payments-advanced-ipn-handler-legacy.php:374
@@ -942,78 +942,78 @@ msgstr ""
 msgid "Invalid order."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1156
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1160
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:299
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:76
 msgid "An Amazon Pay payment method was not chosen."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1218
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1224
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1222
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1228
 msgid ""
 "There was an error while processing your payment. Your payment method was "
 "not charged. Please try again. If the error persist, please contact us "
 "about your order."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1237
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1307
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1241
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1311
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:407
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:958
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:511
 msgid "Error:"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1255
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1301
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1316
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1259
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1305
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1320
 msgid ""
 "There was an error while processing your payment. Please try again. If the "
 "error persist, please contact us about your order."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1290
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1294
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1749
 msgid ""
 "There was a problem with previously declined transaction. Please try "
 "placing the order again."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1293
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1297
 msgid "The transaction was canceled by you. Please try placing the order again."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1305
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1309
 msgid "Click the button below to select another payment method"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1414
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1418
 #. translators: 1) Amazon Charge ID 2) Charge status
 msgid "Charge %1$s with status %2$s."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1538
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1542
 #. translators: 1) Amazon Charge ID 2) Charge status
 msgid "Charge Permission %1$s with status %2$s."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1590
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1594
 msgid "Confirm payment method"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1596
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1662
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1600
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1701
 msgid ""
 "Your cart changed, and you need to confirm your selected payment method "
 "again."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1654
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1658
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1693
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1697
 msgid "Something went wrong with your session. Please log in again."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1758
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1798
 #. translators: 1) Language 2) Region
 msgid "%1$s is not a valid language for the %2$s region."
 msgstr ""

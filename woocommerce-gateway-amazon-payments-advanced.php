@@ -3,7 +3,7 @@
  * Plugin Name: WooCommerce Amazon Pay
  * Plugin URI: https://woocommerce.com/products/pay-with-amazon/
  * Description: Amazon Pay is embedded directly into your existing web site, and all the buyer interactions with Amazon Pay and Login with Amazon take place in embedded widgets so that the buyer never leaves your site. Buyers can log in using their Amazon account, select a shipping address and payment method, and then confirm their order. Requires an Amazon Pay seller account and supports USA, UK, Germany, France, Italy, Spain, Luxembourg, the Netherlands, Sweden, Portugal, Hungary, Denmark, and Japan.
- * Version: 2.0.2
+ * Version: 2.0.3
  * Author: WooCommerce
  * Author URI: https://woocommerce.com
  * Text Domain: woocommerce-gateway-amazon-payments-advanced
@@ -19,7 +19,7 @@
  * @package WC_Gateway_Amazon_Pay
  */
 
-define( 'WC_AMAZON_PAY_VERSION', '2.0.2' ); // WRCS: DEFINED_VERSION.
+define( 'WC_AMAZON_PAY_VERSION', '2.0.3' ); // WRCS: DEFINED_VERSION.
 define( 'WC_AMAZON_PAY_VERSION_CV1', '1.13.1' );
 
 /**
@@ -299,9 +299,9 @@ class WC_Amazon_Payments_Advanced {
 	 *
 	 * @since 1.6.0
 	 *
-	 * @param string      $message Log message.
-	 * @param null|mixed  $object Data to be printed for more detail about the entry.
-	 * @param null|string $context Context for the log.
+	 * @param string|WP_Error $message Log message.
+	 * @param null|mixed      $object Data to be printed for more detail about the entry.
+	 * @param null|string     $context Context for the log.
 	 */
 	public function log( $message, $object = null, $context = null ) {
 		if ( empty( $this->settings['debug'] ) ) {
@@ -314,6 +314,14 @@ class WC_Amazon_Payments_Advanced {
 
 		if ( ! is_a( $this->logger, 'WC_Logger' ) ) {
 			$this->logger = new WC_Logger();
+		}
+
+		if ( is_wp_error( $message ) ) {
+			$error_data = $message->get_error_data();
+			if ( ! is_null( $error_data ) ) {
+				$object = $error_data;
+			}
+			$message = $message->get_error_message();
 		}
 
 		if ( empty( $context ) ) {
