@@ -3,7 +3,7 @@ Contributors: woocommerce, automattic, woothemes, akeda, jeffstieler, mikejolley
 Tags: woocommerce, amazon, checkout, payments, e-commerce, ecommerce
 Requires at least: 4.4
 Tested up to: 5.7
-Stable tag: 2.1.0
+Stable tag: 2.1.1
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -53,6 +53,10 @@ WordPress codex contains [instructions on how to do this here](http://codex.word
 Automatic updates should work like a charm; as always though, ensure you backup your site just in case.
 
 == Changelog ==
+
+= 2.1.1 - 2022-02-03 =
+* Fix - Honoring WooCommerce's setting for decimals when formatting numbers.
+* Fix - Formatting numbers won't separate thousands by ','.
 
 = 2.1.0 - 2022-01-10 =
 * Update - Disable option "Hide standard checkout button on cart page" when other payment gateway are activated.

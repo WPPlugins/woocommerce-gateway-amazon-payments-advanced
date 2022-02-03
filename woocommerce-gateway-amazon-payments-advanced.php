@@ -3,7 +3,7 @@
  * Plugin Name: WooCommerce Amazon Pay
  * Plugin URI: https://woocommerce.com/products/pay-with-amazon/
  * Description: Amazon Pay is embedded directly into your existing web site, and all the buyer interactions with Amazon Pay and Login with Amazon take place in embedded widgets so that the buyer never leaves your site. Buyers can log in using their Amazon account, select a shipping address and payment method, and then confirm their order. Requires an Amazon Pay seller account and supports USA, UK, Germany, France, Italy, Spain, Luxembourg, the Netherlands, Sweden, Portugal, Hungary, Denmark, and Japan.
- * Version: 2.1.0
+ * Version: 2.1.1
  * Author: WooCommerce
  * Author URI: https://woocommerce.com
  * Text Domain: woocommerce-gateway-amazon-payments-advanced
@@ -19,7 +19,7 @@
  * @package WC_Gateway_Amazon_Pay
  */
 
-define( 'WC_AMAZON_PAY_VERSION', '2.1.0' ); // WRCS: DEFINED_VERSION.
+define( 'WC_AMAZON_PAY_VERSION', '2.1.1' ); // WRCS: DEFINED_VERSION.
 define( 'WC_AMAZON_PAY_VERSION_CV1', '1.13.1' );
 
 /**
@@ -270,6 +270,22 @@ class WC_Amazon_Payments_Advanced {
 		// Get site setting for blog name.
 		$site_description = get_bloginfo( 'description' );
 		return self::sanitize_string( $site_description );
+	}
+
+	/**
+	 * Helper method to format a number before sending over to Amazon.
+	 *
+	 * @param string|float|int $num           Amount to format.
+	 * @param null|int         $decimals      The amount of decimals the formatted number should have.
+	 * @param string           $decimals_sep  The separator of the decimals.
+	 * @param string           $thousands_sep The separator of thousands.
+	 * @return string
+	 */
+	public static function format_amount( $num, $decimals = null, $decimals_sep = '.', $thousands_sep = '' ) {
+		/* Amazon won't accept any decimals more than 2. */
+		$decimals = $decimals > 2 ? null : $decimals;
+		$decimals = $decimals ? $decimals : min( wc_get_price_decimals(), 2 );
+		return number_format( $num, $decimals, $decimals_sep, $thousands_sep );
 	}
 
 	/**
