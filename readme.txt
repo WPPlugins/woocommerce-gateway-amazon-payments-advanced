@@ -3,7 +3,7 @@ Contributors: woocommerce, automattic, woothemes, akeda, jeffstieler, mikejolley
 Tags: woocommerce, amazon, checkout, payments, e-commerce, ecommerce
 Requires at least: 4.4
 Tested up to: 6.0
-Stable tag: 2.2.4
+Stable tag: 2.3.0
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -55,6 +55,14 @@ WordPress codex contains [instructions on how to do this here](http://codex.word
 Automatic updates should work like a charm; as always though, ensure you backup your site just in case.
 
 == Changelog ==
+
+= 2.3.0 - 2022-10-11 =
+
+* Add - Adds estimatedOrderAmount attribute to Amazon Pay button.
+* Add - Adds support for Amazon Pay on Cart and Checkout Blocks of WooCommerce Blocks.
+* Add - Adds the estimated order amount in every place available by the plugin.
+* Fix - If the currency changes while in the FrontEnd the Gateway will alter its availability based on its settings.
+* Fix - Warning shouldn't appear on Single product regarding the 'subscriptions_enabled' not being set.
 
 = 2.2.4 - 2022-08-12 =
 
