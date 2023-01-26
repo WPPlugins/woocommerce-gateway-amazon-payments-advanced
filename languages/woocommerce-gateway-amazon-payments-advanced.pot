@@ -1,15 +1,15 @@
-# Copyright (C) 2022 WooCommerce
+# Copyright (C) 2023 WooCommerce
 # This file is distributed under the GNU General Public License v3.0.
 msgid ""
 msgstr ""
-"Project-Id-Version: WooCommerce Amazon Pay 2.3.0\n"
+"Project-Id-Version: WooCommerce Amazon Pay 2.4.0\n"
 "Report-Msgid-Bugs-To: "
 "https://wordpress.org/support/plugin/woocommerce-gateway-amazon-pay\n"
-"POT-Creation-Date: 2022-10-11 07:40:13+00:00\n"
+"POT-Creation-Date: 2023-01-26 07:45:43+00:00\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"PO-Revision-Date: 2022-MO-DA HO:MI+ZONE\n"
+"PO-Revision-Date: 2023-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "X-Generator: node-wp-i18n 1.2.3\n"
@@ -123,123 +123,123 @@ msgid ""
 "will continue to be functional without requiring an action from you."
 msgstr ""
 
-#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:124
+#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:146
 #: includes/class-wc-amazon-payments-advanced-api-abstract.php:123
 #: includes/class-wc-gateway-amazon-payments-advanced-abstract.php:179
 #: includes/class-wc-gateway-amazon-payments-advanced-abstract.php:375
 msgid "Amazon Pay"
 msgstr ""
 
-#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:171
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:130
+#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:197
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:139
 msgid "Refresh"
 msgstr ""
 
-#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:183
-#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:218
+#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:209
+#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:244
 msgid "Invalid"
 msgstr ""
 
-#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:185
+#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:211
 #. translators: 1) Charge Permission ID 2) Status.
 msgid "Charge Permission %1$s is <strong>%2$s</strong>."
 msgstr ""
 
-#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:193
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:292
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:768
+#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:219
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:302
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:761
 msgid "Authorize"
 msgstr ""
 
-#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:198
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:297
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:773
+#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:224
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:307
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:766
 msgid "Authorize &amp; Capture"
 msgstr ""
 
-#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:220
+#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:246
 #. translators: 1) Charge ID 2) Status.
 msgid "Charge %1$s is <strong>%2$s</strong>."
 msgstr ""
 
-#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:228
-#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:246
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:262
+#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:254
+#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:272
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:272
 msgid "Close Authorization"
 msgstr ""
 
-#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:241
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:257
+#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:267
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:267
 msgid "Capture funds"
 msgstr ""
 
-#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:254
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:185
+#: includes/admin/class-wc-amazon-payments-advanced-order-admin.php:280
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:194
 msgid "Make a refund?"
 msgstr ""
 
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:131
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:140
 msgid "Refresh Amazon transaction status."
 msgstr ""
 
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:169
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:185
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:199
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:178
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:194
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:208
 #. translators: 1) Capture ID 2) Capture Status.
 #. translators: 1) is Amazon Pay capture reference ID, and 2) Amazon Pay
 #. capture state
 msgid "Capture Reference %1$s is <strong>%2$s</strong>."
 msgstr ""
 
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:175
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:184
 msgid "The capture was declined."
 msgstr ""
 
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:179
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:188
 msgid "Re-authorize?"
 msgstr ""
 
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:191
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:200
 msgid "Add a note about this refund"
 msgstr ""
 
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:192
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:201
 msgid "Refund"
 msgstr ""
 
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:212
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:231
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:221
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:240
 #. translators: 1) Refund ID 2) Amount 3) Status 4) Reason.
 msgid "Refund %1$s of %2$s is <strong>%3$s</strong> (%4$s)."
 msgstr ""
 
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:251
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:261
 #. translators: 1) is Amazon Pay authorization reference ID, and 2) Amazon Pay
 #. authorization state
 msgid "Auth Reference %1$s is <strong>%2$s</strong>."
 msgstr ""
 
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:267
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:277
 msgid ""
 "You cannot capture funds whilst the authorization is pending. Try again "
 "later."
 msgstr ""
 
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:277
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:287
 msgid "Authorize again"
 msgstr ""
 
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:286
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:296
 #. translators: 1) is Amazon Pay order reference ID, and 2) Amazon Pay order
 #. state
 msgid "Order Reference %1$s is <strong>%2$s</strong>."
 msgstr ""
 
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:302
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:312
 msgid "The reference has been suspended. Another form of payment is required."
 msgstr ""
 
-#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:307
+#: includes/admin/legacy/class-wc-amazon-payments-advanced-order-admin-legacy.php:317
 msgid "The reference has been cancelled/closed. No authorizations can be made."
 msgstr ""
 
@@ -333,25 +333,25 @@ msgstr ""
 msgid "Sorry, you cannot edit this resource."
 msgstr ""
 
-#: includes/class-wc-amazon-payments-advanced-rest-api-controller.php:543
-#: includes/class-wc-amazon-payments-advanced-rest-api-controller.php:562
+#: includes/class-wc-amazon-payments-advanced-rest-api-controller.php:538
+#: includes/class-wc-amazon-payments-advanced-rest-api-controller.php:557
 msgid "Refund amount must be greater than zero."
 msgstr ""
 
-#: includes/class-wc-amazon-payments-advanced-rest-api-controller.php:588
+#: includes/class-wc-amazon-payments-advanced-rest-api-controller.php:583
 msgid "Specified resource does not have Amazon order reference ID"
 msgstr ""
 
-#: includes/class-wc-amazon-payments-advanced-rest-api-controller.php:604
+#: includes/class-wc-amazon-payments-advanced-rest-api-controller.php:599
 msgid "Specified resource does not have Amazon authorization ID"
 msgstr ""
 
-#: includes/class-wc-amazon-payments-advanced-rest-api-controller.php:620
+#: includes/class-wc-amazon-payments-advanced-rest-api-controller.php:615
 msgid "Specified resource does not have Amazon capture ID"
 msgstr ""
 
+#: includes/class-wc-amazon-payments-advanced-rest-api-controller.php:632
 #: includes/class-wc-amazon-payments-advanced-rest-api-controller.php:637
-#: includes/class-wc-amazon-payments-advanced-rest-api-controller.php:642
 msgid "Invalid order ID."
 msgstr ""
 
@@ -927,19 +927,19 @@ msgid ""
 "because it is an active Subscription. "
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced-privacy.php:305
+#: includes/class-wc-gateway-amazon-payments-advanced-privacy.php:306
 msgid "order"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced-privacy.php:307
+#: includes/class-wc-gateway-amazon-payments-advanced-privacy.php:308
 msgid "subscription"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced-privacy.php:310
+#: includes/class-wc-gateway-amazon-payments-advanced-privacy.php:311
 msgid "refund"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced-privacy.php:313
+#: includes/class-wc-gateway-amazon-payments-advanced-privacy.php:314
 #. translators: 1) Object ID 2) Object Type.
 msgid "Amazon Payments Advanced data within %2$s %1$s has been removed."
 msgstr ""
@@ -961,13 +961,13 @@ msgid ""
 msgstr ""
 
 #: includes/class-wc-gateway-amazon-payments-advanced-subscriptions.php:564
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:633
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:628
 #. translators: 1) Reason.
 msgid "Amazon Pay subscription renewal failed - %s"
 msgstr ""
 
 #: includes/class-wc-gateway-amazon-payments-advanced.php:271
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1844
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1853
 msgid "Shipping details"
 msgstr ""
 
@@ -995,18 +995,18 @@ msgstr ""
 
 #: includes/class-wc-gateway-amazon-payments-advanced.php:645
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:123
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1203
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1212
 msgid "Have an Amazon account?"
 msgstr ""
 
 #: includes/class-wc-gateway-amazon-payments-advanced.php:660
 #: includes/compats/woo-blocks/class-wc-amazon-payments-advanced-block-compat-express.php:55
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1206
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1215
 msgid "You're logged in with your Amazon Account."
 msgstr ""
 
 #: includes/class-wc-gateway-amazon-payments-advanced.php:660
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1206
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1215
 msgid "Log out &raquo;"
 msgstr ""
 
@@ -1028,7 +1028,7 @@ msgid "Select"
 msgstr ""
 
 #: includes/class-wc-gateway-amazon-payments-advanced.php:1010
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1246
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1255
 msgid "Payment Method"
 msgstr ""
 
@@ -1041,7 +1041,7 @@ msgid "Billing Address"
 msgstr ""
 
 #: includes/class-wc-gateway-amazon-payments-advanced.php:1110
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1226
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1235
 msgid "Shipping Address"
 msgstr ""
 
@@ -1060,9 +1060,9 @@ msgid "A phone number is required to complete your checkout through Amazon Pay."
 msgstr ""
 
 #: includes/class-wc-gateway-amazon-payments-advanced.php:1360
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:806
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:977
-#: includes/legacy/class-wc-amazon-payments-advanced-ipn-handler-legacy.php:374
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:836
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1007
+#: includes/legacy/class-wc-amazon-payments-advanced-ipn-handler-legacy.php:376
 #: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:295
 msgid "Invalid order."
 msgstr ""
@@ -1087,9 +1087,9 @@ msgstr ""
 
 #: includes/class-wc-gateway-amazon-payments-advanced.php:1469
 #: includes/class-wc-gateway-amazon-payments-advanced.php:1556
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:407
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:958
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:536
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:409
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:967
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:531
 msgid "Error:"
 msgstr ""
 
@@ -1102,7 +1102,7 @@ msgid ""
 msgstr ""
 
 #: includes/class-wc-gateway-amazon-payments-advanced.php:1539
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1749
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1758
 msgid ""
 "There was a problem with previously declined transaction. Please try "
 "placing the order again."
@@ -1121,42 +1121,42 @@ msgstr ""
 msgid "Charge %1$s with status %2$s."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1768
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1770
 msgid "Amazon charge status was closed, moving order to failed."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1793
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1795
 #. translators: 1) Amazon Charge ID 2) Charge status
 msgid "Charge Permission %1$s with status %2$s."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1875
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1877
 msgid "Confirm payment method"
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1881
-#: includes/class-wc-gateway-amazon-payments-advanced.php:2003
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1883
+#: includes/class-wc-gateway-amazon-payments-advanced.php:2005
 msgid ""
 "Your cart changed, and you need to confirm your selected payment method "
 "again."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1995
-#: includes/class-wc-gateway-amazon-payments-advanced.php:1999
+#: includes/class-wc-gateway-amazon-payments-advanced.php:1997
+#: includes/class-wc-gateway-amazon-payments-advanced.php:2001
 msgid "Something went wrong with your session. Please log in again."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:2100
+#: includes/class-wc-gateway-amazon-payments-advanced.php:2102
 #. translators: 1) Language 2) Region
 msgid "%1$s is not a valid language for the %2$s region."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:2704
+#: includes/class-wc-gateway-amazon-payments-advanced.php:2706
 msgid "Please read and accept the terms and conditions to proceed with your order."
 msgstr ""
 
-#: includes/class-wc-gateway-amazon-payments-advanced.php:2714
-#: includes/class-wc-gateway-amazon-payments-advanced.php:2721
+#: includes/class-wc-gateway-amazon-payments-advanced.php:2716
+#: includes/class-wc-gateway-amazon-payments-advanced.php:2723
 msgid "Invalid payment method."
 msgstr ""
 
@@ -1190,73 +1190,73 @@ msgid ""
 "entered them correctly and try again."
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:632
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:715
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1110
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:657
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:742
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1147
 #. translators: 1) Auth ID.
 msgid "Authorized (Auth ID: %s)"
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:633
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:716
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:478
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:520
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:275
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:295
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:658
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:743
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:482
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:524
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:270
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:290
 msgid ""
 "Amazon order opened. Use the \"Amazon Pay\" box to authorize and/or capture "
 "payment. Authorized payments must be captured within 7 days."
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:639
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:722
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1106
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:664
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:749
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1143
 #. translators: 1) Auth ID.
 msgid "Captured (Auth ID: %s)"
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:651
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:734
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:676
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:761
 msgid "Amazon Order Suspended. Email sent to customer to change its payment method."
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:652
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:735
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:677
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:762
 msgid "Please update your payment information"
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:659
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:672
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:742
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:752
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1097
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:684
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:697
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:769
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:779
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1133
 #. translators: 1) Reason.
 msgid "Order Declined with reason code: %s"
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:661
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:674
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:744
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:754
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:686
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:699
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:771
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:781
 msgid "Please contact us about your order"
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:810
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:981
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:840
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1011
 msgid "Order is not paid via Amazon Pay."
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:826
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:856
 msgid "Order missing Amazon order reference ID."
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:844
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:874
 msgid ""
 "The selected payment method was declined. Please try different payment "
 "method."
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:880
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:910
 #. translators: placeholder is redirect URL
 msgid ""
 "There was a problem with the selected payment method. Transaction was "
@@ -1264,80 +1264,80 @@ msgid ""
 "automatically, if not please click <a href=\"%s\">here</a>."
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:994
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1023
 msgid "Order missing Amazon billing agreement ID"
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1058
-#: includes/legacy/class-wc-amazon-payments-advanced-ipn-handler-legacy.php:389
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1091
+#: includes/legacy/class-wc-amazon-payments-advanced-ipn-handler-legacy.php:391
 #. translators: 1) Reason.
 #. translators: placeholder is error message from Amazon Pay API
 msgid "Error: Unable to authorize funds with Amazon. Reason: %s"
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1130
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1382
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1482
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1167
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1425
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1525
 msgid "Invalid order ID"
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1134
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1386
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1460
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1486
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1171
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1429
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1504
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1529
 msgid "Order is not paid via Amazon Pay"
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1139
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1391
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1176
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1434
 msgid "Order missing Amazon reference ID"
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1363
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1407
 msgid "Async Authorized attempt."
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1399
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1419
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1442
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1462
 #. translators: 1) Reference ID.
 msgid "Order reference %s closed "
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1455
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1499
 msgid "Authorization closed (Auth ID: %s)"
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1498
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1541
 msgid "Order missing Amazon authorization ID"
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1569
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1612
 #. translators: 1) Reason.
 msgid "Error: Unable to capture funds with Amazon Pay. Reason: %s"
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1597
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1639
 #. translators: 1) Capture ID.
 msgid "Capture Attempted (Capture ID: %s)"
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1623
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1628
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1646
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1648
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1666
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1671
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1689
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1691
 #. translators: 1) Reason.
 msgid "Unable to refund funds via Amazon Pay: %s"
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1623
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1666
 msgid "Refund amount is greater than order total."
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1628
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1671
 msgid "Refund amount is greater than the max refund amount."
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1653
+#: includes/legacy/class-wc-amazon-payments-advanced-api-legacy.php:1696
 #. Translators: 1: refund amount, 2: refund note
 msgid "Refunded %1$s (%2$s)"
 msgstr ""
@@ -1362,156 +1362,161 @@ msgstr ""
 msgid "Received IPN for payment refund %1$s with status %2$s. Refund amount: %3$s."
 msgstr ""
 
-#: includes/legacy/class-wc-amazon-payments-advanced-ipn-handler-legacy.php:272
+#: includes/legacy/class-wc-amazon-payments-advanced-ipn-handler-legacy.php:274
 msgid "Order cancelled by customer via Amazon."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:445
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:449
 msgid "Transaction with Amazon Pay is currently being validated."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:531
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:596
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:308
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:329
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:535
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:600
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:303
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:324
 msgid "Could not authorize Amazon payment."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:655
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:658
+#. translators: Order number
+msgid "Unable to refund order %s. Order id is invalid."
+msgstr ""
+
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:664
 #. translators: Order number
 msgid ""
 "Unable to refund order %s. Order does not have Amazon capture reference. "
 "Make sure order has been captured."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:695
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:197
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:704
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:192
 #. translators: Order number and site's name
 #. translators: 1) Order Number 2) Site URL.
 msgid "Order %1$s from %2$s."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:697
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:191
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:706
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:186
 #. translators: Plugin version
 #. translators: 1) Amazon Pay Version 2) WooCommerce Version.
 msgid "Created by WC_Gateway_Amazon_Pay/%1$s (Platform=WooCommerce/%2$s)"
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:740
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:749
 msgid "You cannot shop on your own store."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:742
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:751
 msgid ""
 "You have not selected a payment method from your Amazon account. Please "
 "choose a payment method for this order."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:744
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:753
 msgid ""
 "There has been a problem with the selected payment method from your Amazon "
 "account. Please update the payment method or choose another one."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:746
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:755
 msgid ""
 "You have not selected a shipping address from your Amazon account. Please "
 "choose a shipping address for this order."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:985
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:564
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:994
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:559
 msgid ""
 "Could not authorize Amazon payment. Failure on MFA (Multi-Factor "
 "Authentication) challenge."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:993
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:572
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1002
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:567
 msgid ""
 "There was a problem authorizing your transaction using Amazon Pay. Please "
 "try placing the order again."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:998
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:578
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1007
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:573
 msgid ""
 "Authentication for the transaction was not completed, please try again "
 "selecting another payment instrument from your Amazon wallet."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1030
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1039
 msgid ""
 "Your transaction with Amazon Pay is currently being validated. Please be "
 "aware that we will inform you shortly as needed."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1267
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1276
 msgid "Create an account?"
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1278
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1287
 msgid "Create Account"
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1279
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1288
 msgid ""
 "Create an account by entering the information below. If you are a returning "
 "customer please login at the top of the page."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1715
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1724
 msgid "Missing order reference ID."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1722
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1731
 msgid "Missing access token. Make sure you are logged in."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1735
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-legacy.php:1744
 msgid ""
 "Failed to get order reference data. Make sure you are logged in and trying "
 "to access a valid order reference owned by you."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:159
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:154
 #. translators: 1) Error message.
 msgid "Error: %s"
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:199
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:194
 #. translators: 1) Subscription IDs
 msgid "Subscription(s): %s."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:393
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:388
 #. Translators: The billing agreement id.
 msgid ""
 "Amazon API responded with an unexpected error when requesting for "
 "\"GetBillingAgreementDetails\" of billing agreement with ID %s"
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:613
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:608
 #. translators: placeholder is order ID.
 msgid "An Amazon Billing Agreement ID was not found in order #%s."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:682
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:677
 #. translators: placeholder is error message from Amazon Pay API
 msgid "Exception encountered in 'CloseBillingAgreement': %s"
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:761
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:754
 #. translators: 1) Billing Agreement ID 2) Billing Agreement Status.
 msgid "Billing Agreement %1$s is <strong>%2$s</strong>."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:779
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:772
 msgid "The agreement has been suspended. Another form of payment is required."
 msgstr ""
 
-#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:784
+#: includes/legacy/class-wc-gateway-amazon-payments-advanced-subscriptions-legacy.php:777
 msgid "The agreement has been cancelled/closed. No authorizations can be made."
 msgstr ""
 

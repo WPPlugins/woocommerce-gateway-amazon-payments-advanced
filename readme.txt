@@ -1,9 +1,9 @@
 === WooCommerce Amazon Pay ===
 Contributors: woocommerce, automattic, woothemes, akeda, jeffstieler, mikejolley, bor0, claudiosanches, royho, jamesrrodger, laurendavissmith001, dwainm, danreylop
 Tags: woocommerce, amazon, checkout, payments, e-commerce, ecommerce
-Requires at least: 4.4
+Requires at least: 5.5
 Tested up to: 6.0
-Stable tag: 2.3.0
+Stable tag: 2.4.0
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -37,7 +37,8 @@ As earth’s most customer-centric company, we are continuously innovating on be
 
 = Minimum Requirements =
 
-* WordPress 4.4 or greater
+* WordPress 5.5 or greater
+* WooCommerce 4.0 or greater
 
 = Automatic installation =
 
@@ -55,6 +56,16 @@ WordPress codex contains [instructions on how to do this here](http://codex.word
 Automatic updates should work like a charm; as always though, ensure you backup your site just in case.
 
 == Changelog ==
+
+= 2.4.0 - 2023-01-26 =
+
+* Update - Bumped required WordPress and WooCommerce versions.
+* Fix - Address street missing in billing address (Germany addresses).
+* Fix - Activate alexa delivery notifications request format.
+* Fix - Allowed currencies population is not taking into account status of compatible multi currency plugin.
+* Fix - Cancelled authorizations should mark order as "Pending payment".
+* Fix - Compatibility with WooCommerce HPOS (custom order tables).
+* Fix - Fatal error when merchant was not migrated to V2 keys.
 
 = 2.3.0 - 2022-10-11 =
 
