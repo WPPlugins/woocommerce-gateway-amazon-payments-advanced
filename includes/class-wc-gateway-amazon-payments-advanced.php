@@ -219,9 +219,14 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			$js_suffix = '.js';
 		}
 
-		wp_register_style( 'amazon_payments_advanced', wc_apa()->plugin_url . '/assets/css/style.css', array(), wc_apa()->version );
+		$css_suffix = '.min.css';
+		if ( defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ) {
+			$css_suffix = '.css';
+		}
+
+		wp_register_style( 'amazon_payments_advanced', wc_apa()->plugin_url . '/build/css/amazon-pay' . $css_suffix, array(), wc_apa()->version );
 		wp_register_script( 'amazon_payments_advanced_checkout', $this->get_region_script(), array(), wc_apa()->version, true );
-		wp_register_script( 'amazon_payments_advanced', wc_apa()->plugin_url . '/assets/js/amazon-wc-checkout' . $js_suffix, array(), wc_apa()->version, true );
+		wp_register_script( 'amazon_payments_advanced', wc_apa()->plugin_url . '/build/js/non-block/amazon-wc-checkout' . $js_suffix, array( 'jquery' ), wc_apa()->version, true );
 
 		$params = $this->get_js_params();
 
@@ -619,11 +624,17 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	/**
 	 * Prints the Amazon Pay button on the product page when the setting is on.
 	 *
+	 * Additionally checks that the product is purchasable and not out of stock.
+	 *
 	 * @hooked on 'woocommerce_single_product_summary' on 35 priority
 	 *
 	 * @return void
 	 */
 	public function maybe_separator_and_checkout_button_single_product() {
+		if ( ! $this->is_product_purchasable_and_in_stock() ) {
+			return;
+		}
+
 		if ( $this->is_available() && $this->possible_subscription_product_supported() && $this->is_product_button_enabled() ) {
 			$this->checkout_button( true, 'div', 'pay_with_amazon_product' );
 		}
@@ -924,8 +935,12 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		}
 
 		$checkout_session = $this->get_checkout_session();
-		$buyer_id         = $checkout_session->buyer->buyerId;
-		$buyer_email      = $checkout_session->buyer->email;
+		$buyer_id         = ! empty( $checkout_session->buyer->buyerId ) ? $checkout_session->buyer->buyerId : null;
+		$buyer_email      = ! empty( $checkout_session->buyer->email ) ? $checkout_session->buyer->email : null;
+
+		if ( ! $buyer_id || ! $buyer_email ) {
+			return; // We shouldn't be here anyways.
+		}
 
 		$buyer_user_id = $this->get_customer_id_from_buyer( $buyer_id );
 
@@ -1427,7 +1442,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			if ( ! $doing_classic_payment ) {
 				wc_apa()->log( "Updating checkout session data for #{$order_id}." );
 
-				$response = WC_Amazon_Payments_Advanced_API::update_checkout_session_data(
+				$response = $this->update_checkout_session_data(
 					$checkout_session_id,
 					$payload
 				);
@@ -1445,7 +1460,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 				}
 				$redirect = $response->webCheckoutDetails->amazonPayRedirectUrl; // phpcs:ignore WordPress.NamingConventions
 			} else {
-				$create_checkout_config = WC_Amazon_Payments_Advanced_API::get_create_checkout_classic_session_config( $payload );
+				$create_checkout_config = $this->get_create_checkout_classic_session_config( $payload );
 				$order->update_status( 'pending', __( 'Awaiting payment.', 'woocommerce-gateway-amazon-payments-advanced' ) );
 				wc_apa()->log( "Creating checkout config for order #{$order_id}.", $create_checkout_config );
 				$redirect = '#amazon-pay-classic-id-that-should-not-exist';
@@ -1461,7 +1476,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 				),
 				( $doing_classic_payment ? array(
 					'amazonCreateCheckoutParams' => wp_json_encode( $create_checkout_config ),
-					'amazonEstimatedOrderAmount' => self::get_estimated_order_amount(),
+					'amazonEstimatedOrderAmount' => static::get_estimated_order_amount(),
 				) : array() )
 			);
 
@@ -1469,6 +1484,30 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			wc_add_notice( __( 'Error:', 'woocommerce-gateway-amazon-payments-advanced' ) . ' ' . $e->getMessage(), 'error' );
 		}
 		return array();
+	}
+
+	/**
+	 * Update Checkout Session Data
+	 *
+	 * @param  string $checkout_session_id Checkout Session Id.
+	 * @param  array  $payload Data to send to the API.
+	 * @return object|WP_Error API Response, or WP_Error.
+	 */
+	protected function update_checkout_session_data( $checkout_session_id, $payload ) {
+		return WC_Amazon_Payments_Advanced_API::update_checkout_session_data(
+			$checkout_session_id,
+			$payload
+		);
+	}
+
+	/**
+	 * Get classic create checkout session config to send to Amazon.
+	 *
+	 * @param  array $payload The payload that will be used to create a checkout session.
+	 * @return array
+	 */
+	protected function get_create_checkout_classic_session_config( $payload ) {
+		return WC_Amazon_Payments_Advanced_API::get_create_checkout_classic_session_config( $payload );
 	}
 
 	/**
@@ -2791,13 +2830,42 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	}
 
 	/**
-	 * Loads scripts on product pages when the setting to display Amazon Pay button on products is enabled.
+	 * Loads scripts on product pages when the setting to display Amazon Pay button on products is enabled
+	 * and the product is purchasable and not out of stock.
 	 *
 	 * @param bool $load_scripts Whether to load Amazon Pay scripts or not.
 	 * @return bool
 	 */
 	public function load_scripts_on_product_pages( $load_scripts ) {
-		return $load_scripts ? $load_scripts : is_product() && $this->is_product_button_enabled();
+		if ( ! is_product() ) {
+			return $load_scripts;
+		}
+
+		if ( ! $this->is_product_button_enabled() ) {
+			return $load_scripts;
+		}
+
+		if ( ! $this->is_product_purchasable_and_in_stock() ) {
+			return $load_scripts;
+		}
+
+		return true;
+	}
+
+	/**
+	 * Checks if a product is purchasable and in stock.
+	 *
+	 * @param bool|int|WC_Product $the_product Instance of product to check or product id or false to use the current product.
+	 * @return bool True if product is purchasable and in stock, false otherwise.
+	 */
+	protected function is_product_purchasable_and_in_stock( $the_product = false ) {
+		$product = wc_get_product( $the_product );
+
+		if ( ! $product instanceof \WC_Product ) {
+			return false;
+		}
+
+		return $product->is_purchasable() && $product->is_in_stock();
 	}
 
 	/**
@@ -2896,7 +2964,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	 * @return bool
 	 */
 	protected function possible_subscription_cart_supported() {
-		if ( 'yes' === $this->settings['subscriptions_enabled'] || ! class_exists( 'WC_Subscriptions_Cart' ) ) {
+		if ( ( isset( $this->settings['subscriptions_enabled'] ) && 'yes' === $this->settings['subscriptions_enabled'] ) || ! class_exists( 'WC_Subscriptions_Cart' ) ) {
 			return true;
 		}
 
@@ -2957,7 +3025,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	 *
 	 * @return string
 	 */
-	private static function get_estimated_order_amount() {
+	protected static function get_estimated_order_amount() {
 		if ( null === WC()->cart ) {
 			return '';
 		}
