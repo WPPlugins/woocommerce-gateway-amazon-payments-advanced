@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit4ae9160fd4a16deb8abb0ea2a6cdd4b0
+class ComposerStaticInit38833a7b4782ade4be511940b06e8dd0
 {
     public static $files = array (
         'decc78cc4436b1292c6c0d151b19445c' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/bootstrap.php',
@@ -44,6 +44,8 @@ class ComposerStaticInit4ae9160fd4a16deb8abb0ea2a6cdd4b0
         'Amazon\\Pay\\API\\Client' => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API/Client.php',
         'Amazon\\Pay\\API\\ClientInterface' => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API/ClientInterface.php',
         'Amazon\\Pay\\API\\HttpCurl' => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API/HttpCurl.php',
+        'Amazon\\Pay\\API\\ReportingClientInterface' => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API/ReportingClientInterface.php',
+        'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
         'ParagonIE\\ConstantTime\\Base32' => __DIR__ . '/..' . '/paragonie/constant_time_encoding/src/Base32.php',
         'ParagonIE\\ConstantTime\\Base32Hex' => __DIR__ . '/..' . '/paragonie/constant_time_encoding/src/Base32Hex.php',
         'ParagonIE\\ConstantTime\\Base64' => __DIR__ . '/..' . '/paragonie/constant_time_encoding/src/Base64.php',
@@ -392,9 +394,9 @@ class ComposerStaticInit4ae9160fd4a16deb8abb0ea2a6cdd4b0
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit4ae9160fd4a16deb8abb0ea2a6cdd4b0::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit4ae9160fd4a16deb8abb0ea2a6cdd4b0::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit4ae9160fd4a16deb8abb0ea2a6cdd4b0::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit38833a7b4782ade4be511940b06e8dd0::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit38833a7b4782ade4be511940b06e8dd0::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit38833a7b4782ade4be511940b06e8dd0::$classMap;
 
         }, null, ClassLoader::class);
     }

@@ -6,11 +6,13 @@
     use phpseclib3\Crypt\RSA;
 
     require_once 'ClientInterface.php';
+    require_once 'ReportingClientInterface.php';
     require_once 'HttpCurl.php';
  
-    class Client implements ClientInterface
+    class Client implements ClientInterface, ReportingClientInterface
     {
-        const SDK_VERSION = '2.5.2';
+        const SDK_VERSION = '2.6.2';
+        const SDK_LANGUAGE = 'PHP';
         const HASH_ALGORITHM = 'sha256';
         const API_VERSION = 'v2';
         
@@ -356,9 +358,24 @@
                 'x-amz-pay-host' => $this->getHost($request_uri),
                 'x-amz-pay-date' => $timeStamp,
                 'x-amz-pay-region' => $this->config['region'],
+                'x-amz-pay-sdk-type' => self::SDK_LANGUAGE,
+                'x-amz-pay-sdk-version' => self::SDK_VERSION,
+                'x-amz-pay-language-version' => PHP_VERSION,
                 'authorization' => $this->getAlgorithm() . " PublicKeyId=" . $public_key_id . ", " . $signedHeaders,
                 'user-agent' => $this->constructUserAgentHeader()
             );
+
+            if(isset($this->config['integrator_id'])){
+                $headerArray['x-amz-pay-integrator-id'] = $this->config['integrator_id'];
+            }
+
+            if(isset($this->config['integrator_version'])){
+                $headerArray['x-amz-pay-integrator-version'] = $this->config['integrator_version'];
+            }
+
+            if(isset($this->config['platform_version'])){
+                $headerArray['x-amz-pay-platform-version'] = $this->config['platform_version'];
+            }
 
             ksort($headerArray);
             foreach ($headerArray as $key => $value) {
@@ -644,5 +661,57 @@
         {
             return $this->apiCall('GET', self::API_VERSION . '/refunds/' . $refundId, null, $headers);
         }
+
+        // ----------------------------------- CV2 REPORTING APIS -----------------------------------
+ 
+ 
+        public function getReports($queryParameters = null, $headers = null)
+        {
+            return $this->apiCall('GET', self::API_VERSION . '/reports', null, $headers, $queryParameters);
+        }
+ 
+ 
+        public function getReportById($reportId, $headers = null)
+        {
+            return $this->apiCall('GET', self::API_VERSION . '/reports/' . $reportId, null, $headers);
+        }
+ 
+ 
+        public function getReportDocument($reportDocumentId, $headers = null)
+        {
+            return $this->apiCall('GET', self::API_VERSION . '/report-documents/' . $reportDocumentId, null, $headers);
+        }
+ 
+ 
+        public function getReportSchedules($reportTypes = null, $headers = null)
+        {
+            $queryParameters = array('reportTypes' => $reportTypes);
+            return $this->apiCall('GET', self::API_VERSION . '/report-schedules', null, $headers, $queryParameters);
+        }
+ 
+ 
+        public function getReportScheduleById($reportScheduleId, $headers = null)
+        {
+            return $this->apiCall('GET', self::API_VERSION . '/report-schedules/' . $reportScheduleId, null, $headers);
+        }
+ 
+ 
+        public function createReport($requestPayload, $headers = null)
+        {
+            return $this->apiCall('POST', self::API_VERSION . '/reports' , $requestPayload, $headers);
+        }
+ 
+ 
+        public function createReportSchedule($requestPayload, $headers = null)
+        {
+            return $this->apiCall('POST', self::API_VERSION . '/report-schedules' , $requestPayload, $headers);
+        }
+ 
+ 
+        public function cancelReportSchedule($reportScheduleId, $headers = null) 
+        {
+            return $this->apiCall('DELETE', self::API_VERSION . '/report-schedules/' . $reportScheduleId, null, $headers);
+        }
+
 
     }
