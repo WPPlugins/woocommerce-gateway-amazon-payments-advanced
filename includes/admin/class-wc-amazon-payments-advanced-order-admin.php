@@ -42,9 +42,13 @@ class WC_Amazon_Payments_Advanced_Order_Admin {
 	 * Non AJAX handler that performs order actions.
 	 */
 	public function order_actions_non_ajax() {
-		$screen_to_check = WC_Amazon_Payments_Advanced_Utils::get_edit_order_screen_id();
+		$allowed_screens = array(
+			WC_Amazon_Payments_Advanced_Utils::get_edit_order_screen_id(),
+			WC_Amazon_Payments_Advanced_Utils::get_edit_subscription_screen_id(),
+		);
 
-		if ( get_current_screen()->id !== $screen_to_check ) {
+		$current_screen = get_current_screen();
+		if ( ! $current_screen || ! in_array( $current_screen->id, $allowed_screens, true ) ) {
 			return;
 		}
 
@@ -55,10 +59,10 @@ class WC_Amazon_Payments_Advanced_Order_Admin {
 		check_admin_referer( 'amazon_order_action', 'security' );
 
 		// Find order id with HPOS disabled.
-		$order_id = ! empty( $_GET['post'] ) ? $_GET['post'] : false;
+		$order_id = ! empty( $_GET['post'] ) ? (int) $_GET['post'] : false;
 		if ( ! $order_id ) {
 			// Find order id with HPOS enabled.
-			$order_id = ! empty( $_GET['id'] ) ? $_GET['id'] : false;
+			$order_id = ! empty( $_GET['id'] ) ? (int) $_GET['id'] : false;
 		}
 
 		$order_id = absint( $order_id );
@@ -96,6 +100,7 @@ class WC_Amazon_Payments_Advanced_Order_Admin {
 		}
 		$order_id = $order->get_id();
 		wc_apa()->log( sprintf( 'Info: Trying to perform "%s" for order #%s', $action, $order_id ) );
+		$result = null;
 		switch ( $action ) {
 			case 'refresh':
 				wc_apa()->get_gateway()->log_charge_permission_status_change( $order );
@@ -104,17 +109,29 @@ class WC_Amazon_Payments_Advanced_Order_Admin {
 			case 'authorize':
 			case 'authorize_capture':
 				$capture_now = ( 'authorize_capture' === $action );
-				wc_apa()->get_gateway()->perform_authorization( $order, $capture_now, $id );
+				$result      = wc_apa()->get_gateway()->perform_authorization( $order, $capture_now, $id );
 				break;
 			case 'close_authorization':
-				wc_apa()->get_gateway()->perform_cancel_auth( $order, $id );
+				$result = wc_apa()->get_gateway()->perform_cancel_auth( $order, $id );
 				break;
 			case 'capture':
-				wc_apa()->get_gateway()->perform_capture( $order, $id );
+				$result = wc_apa()->get_gateway()->perform_capture( $order, $id );
 				break;
 			case 'refund':
-				wc_apa()->get_gateway()->perform_refund( $order, null, $id );
+				$result = wc_apa()->get_gateway()->perform_refund( $order, null, $id );
 				break;
+		}
+
+		if ( is_wp_error( $result ) ) {
+			wc_apa()->log( sprintf( 'Error: "%1$s" failed for order #%2$d: %3$s', $action, $order_id, $result->get_error_message() ) );
+			$order->add_order_note(
+				sprintf(
+					/* translators: 1) Action attempted 2) Error message from Amazon */
+					__( 'Amazon Pay action "%1$s" failed: %2$s', 'woocommerce-gateway-amazon-payments-advanced' ),
+					(string) $action,
+					$result->get_error_message()
+				)
+			);
 		}
 	}
 
@@ -136,9 +153,12 @@ class WC_Amazon_Payments_Advanced_Order_Admin {
 			return;
 		}
 
-		$screen = WC_Amazon_Payments_Advanced_Utils::get_edit_order_screen_id();
+		$default_screens = array(
+			WC_Amazon_Payments_Advanced_Utils::get_edit_order_screen_id(),
+			WC_Amazon_Payments_Advanced_Utils::get_edit_subscription_screen_id(),
+		);
 
-		$post_types = apply_filters( 'woocommerce_amazon_pa_admin_meta_box_post_types', array( $screen ) );
+		$post_types = apply_filters( 'woocommerce_amazon_pa_admin_meta_box_post_types', $default_screens );
 
 		foreach ( $post_types as $post_type ) {
 			add_meta_box(
@@ -187,7 +207,7 @@ class WC_Amazon_Payments_Advanced_Order_Admin {
 	 * @param  string   $version Version of the order.
 	 */
 	public function auth_box_render( $order, $version ) {
-		if ( 'v2' !== strtolower( $version ) ) {
+		if ( 'v2' !== strtolower( $version ) || ! method_exists( wc_apa()->get_gateway(), 'get_cached_charge_permission_status' ) ) {
 			return;
 		}
 
@@ -208,7 +228,7 @@ class WC_Amazon_Payments_Advanced_Order_Admin {
 
 		$charge_permission_status_label = $charge_permission_status_label ? $charge_permission_status_label : __( 'Invalid', 'woocommerce-gateway-amazon-payments-advanced' );
 		/* translators: 1) Charge Permission ID 2) Status. */
-		echo wpautop( sprintf( __( 'Charge Permission %1$s is <strong>%2$s</strong>.', 'woocommerce-gateway-amazon-payments-advanced' ), esc_html( $charge_permission_id ), esc_html( $charge_permission_status_label ) ) );
+		echo wp_kses_post( wpautop( sprintf( __( 'Charge Permission %1$s is <strong>%2$s</strong>.', 'woocommerce-gateway-amazon-payments-advanced' ), esc_html( $charge_permission_id ), esc_html( $charge_permission_status_label ) ) ) );
 
 		$charge_permission_status = ! is_wp_error( $charge_permission_cached_status ) ? $charge_permission_cached_status->status : '';
 
@@ -243,7 +263,7 @@ class WC_Amazon_Payments_Advanced_Order_Admin {
 			$charge_status_label = $this->status_details_label( $charge_cached_status );
 			$charge_status_label = $charge_status_label ? $charge_status_label : __( 'Invalid', 'woocommerce-gateway-amazon-payments-advanced' );
 			/* translators: 1) Charge ID 2) Status. */
-			echo wpautop( sprintf( __( 'Charge %1$s is <strong>%2$s</strong>.', 'woocommerce-gateway-amazon-payments-advanced' ), esc_html( $charge_id ), esc_html( $charge_status_label ) ) );
+			echo wp_kses_post( wpautop( sprintf( __( 'Charge %1$s is <strong>%2$s</strong>.', 'woocommerce-gateway-amazon-payments-advanced' ), esc_html( $charge_id ), esc_html( $charge_status_label ) ) ) );
 
 			$charge_status = $charge_cached_status->status;
 

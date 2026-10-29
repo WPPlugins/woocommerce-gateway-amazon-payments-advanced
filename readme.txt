@@ -1,9 +1,9 @@
-=== WooCommerce Amazon Pay ===
+=== Amazon Pay for WooCommerce ===
 Contributors: amazonpay, woocommerce, automattic, saucal, woothemes, akeda, jeffstieler, mikejolley, bor0, claudiosanches, royho, jamesrrodger, laurendavissmith001, dwainm, danreylop
 Tags: woocommerce, amazon, checkout, payments, e-commerce, ecommerce
 Requires at least: 5.5
-Tested up to: 6.2
-Stable tag: 2.5.1
+Tested up to: 7.1.3
+Stable tag: 2.6.4
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -67,7 +67,7 @@ https://www.youtube.com/watch?v=rYoiEjl5Ek8
 
 Automatic installation is the easiest option as WordPress handles the file transfers itself and you don’t need to leave your web browser. To do an automatic install of, log in to your WordPress dashboard, navigate to the Plugins menu and click Add New.
 
-In the search field type "WooCommerce Amazon Pay" and click Search Plugins. Once you’ve found our plugin you can view details about it such as the point release, rating and description. Most importantly of course, you can install it by simply clicking “Install Now”.
+In the search field type "Amazon Pay for WooCommerce" and click Search Plugins. Once you’ve found our plugin you can view details about it such as the point release, rating and description. Most importantly of course, you can install it by simply clicking “Install Now”.
 
 = Manual installation =
 
@@ -80,7 +80,81 @@ Automatic updates should work like a charm; as always though, ensure you backup 
 
 == Changelog ==
 
-= 2.5.1 - 2023-10-30 =
+= 2.6.4 - 2026-10-29 =
+
+* Fix - Harden return callback for Classic Checkout.
+
+= 2.6.3 - 2026-10-26 =
+
+* Fix - Improve the async poll schedule logic.
+* Fix - Prevent Amazon Pay button from being rendered if the import is zero.
+* Fix - Harden the link account mechanism and the Legacy IPN handler.
+* Update - Amazon Pay SDK to v2.8.0.
+* Dev - Bumped tested up to WordPress v7.1.3.
+* Dev - Bumped tested up to WooCommerce v11.2.1.
+
+= 2.6.2 - 2026-07-22 =
+
+* Fix - Fatal error in the IPN handler (v2) when the related order could not be retrieved.
+* Fix - Amazon Pay incorrectly requiring the phone number for all payment methods.
+* Fix - Prevent duplicate charges when paying with Amazon Pay on Classic Checkout.
+* Fix - PHP warnings and errors.
+* Dev - Removed pinned Composer version to address a potential security vulnerability.
+* Dev - Bumped required PHP version to 7.4.
+* Dev - Bumped tested up to WordPress v7.0.1.
+* Dev - Bumped tested up to WooCommerce v10.8.1.
+
+= 2.6.1 - 2026-01-21 =
+
+* Add - Admin Order note for cancellations and payment failures.
+* Fix - Amazon Pay meta box missing from Subscriptions if HPOS is enabled.
+* Fix - Regression with accents in the State field.
+* Fix - Prevent error if there is an error with the OpenSSL extension.
+* Fix - Security update to the onboarding endpoint.
+* Fix - PHP warnings.
+* Dev - Bumped tested up to WordPress v6.9.
+* Dev - Bumped tested up to WooCommerce v10.4.3.
+
+= 2.6.0 - 2025-09-18 =
+
+* Add - New setting to forcefully enable async polling for subscriptions.
+* Fix - Disable async polling for subscriptions by default.
+* Fix - Enforce matching of address between the checkout session and the order.
+* Fix - Ask for the phone number if missing on Amazon's account.
+* Fix - Remove unnecessary redirect parameter from URL.
+* Update - Amazon Pay SDK to v2.7.0.
+* Dev - Bumped tested up to WooCommerce v10.1.2.
+
+= 2.5.4 - 2025-04-30 =
+
+* Fix - Error when using a non Standard decimal amount for a currency.
+* Fix - Error when phone number was required in Checkout Blocks.
+* Fix - Deprecated PHP constants and functions.
+* Fix - Pull the Privacy Policy URL from WordPress settings.
+* Update - Amazon Pay SDK to v2.6.7.
+* Dev - Bumped tested up to WordPress v6.8.
+* Dev - Bumped tested up to WooCommerce v9.7.1.
+
+= 2.5.3 - 2024-09-24 =
+
+* Fix - Add onboarding text and link
+* Fix - Update the plugin Author on wp.org
+* Fix - Set Merchant account details selector as toggle
+* Fix - Adjust the feedback prompt trigger moment
+* Fix - Adjust the plugin description on the WC settings page
+* Fix - Check the configuration link removed from actual page
+* Dev - Bumped tested up to WordPress v6.6.2.
+* Dev - Bumped tested up to WooCommerce v9.3.2.
+
+= 2.5.2 - 2024-07-25 =
+
+* Fix - Error when using a non Standard decimal amount for a currency.
+* Fix - chargeAmount.Amount is invalid when changing currency after selecting other shipping address.
+* Fix - Hide the -OR- on Minicart when selecting "Enable hide button mode".
+* Fix - Change Payment Method for a Subscription Paid with another Payment Method.
+* Fix - Express Checkout on Product page not getting the values of the variations created by WooCommerce Product Add-Ons and Gravity Forms Product Add-ons
+
+= 2.5.1 - 2023-10-30 =s
 
 * Add - New Amazon Pay Platform related Headers.
 * Add - Extendable Multi-currency compatibility.

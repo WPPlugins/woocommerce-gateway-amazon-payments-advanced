@@ -180,13 +180,13 @@ class WC_Amazon_Payments_Advanced_Admin {
 			);
 		}
 
-		if ( ! WC_Amazon_Payments_Advanced_API::get_amazon_keys_set() && 'yes' === $this->settings['enabled'] ) {
+		if ( ! WC_Amazon_Payments_Advanced_API::get_amazon_keys_set() && 'yes' === $this->settings['enabled'] && 'amazon_payments_advanced' !== $current_section ) {
 			$notices[] = array(
 				'dismiss_action' => 'amazon_pay_dismiss_enable_notice',
 				'class'          => 'amazon-pay-enable-notice',
 				'text'           => sprintf(
 					// translators: 1) The URL to the Amazon Pay settings screen.
-					__( 'Amazon Pay is now enabled for WooCommerce and ready to accept live payments. Please check the <a href="%1$s">configuration</a>. to make sure everything is set correctly.', 'woocommerce-gateway-amazon-payments-advanced' ),
+					__( 'Amazon Pay is now enabled for WooCommerce. Please check the <a href="%1$s">configuration</a>. to make sure everything is set correctly to accept live payments.', 'woocommerce-gateway-amazon-payments-advanced' ),
 					esc_url( $this->get_settings_url() )
 				),
 				'is_dismissable' => true,
@@ -311,7 +311,7 @@ class WC_Amazon_Payments_Advanced_Admin {
 				<script type="application/javascript">
 				( function( $ ) {
 					$( '.<?php echo esc_js( $notice['class'] ); ?>' ).on( 'click', '.notice-dismiss', function() {
-						jQuery.post( "<?php echo admin_url( 'admin-ajax.php' ); ?>", {
+						jQuery.post( "<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>", {
 							action: "amazon_pay_dismiss_notice",
 							dismiss_action: "<?php echo esc_js( $notice['dismiss_action'] ); ?>",
 							nonce: "<?php echo esc_js( wp_create_nonce( 'amazon_pay_dismiss_notice' ) ); ?>"
@@ -332,7 +332,12 @@ class WC_Amazon_Payments_Advanced_Admin {
 	public function review_prompt() {
 		global $current_section;
 
-		$anniversary_date  = get_option( 'amazon_payments_advanced_anniversary_date' );
+		// Bail early and always if we don't have the keys set.
+		if ( ! WC_Amazon_Payments_Advanced_API::get_amazon_keys_set() ) {
+			return;
+		}
+
+		$anniversary_date  = get_option( 'amazon_payments_advanced_enabled_anniversary_date' );
 		$hidden_until_date = get_option( 'amazon_payments_advanced_hidden_until_date' );
 
 		// Set up the dates.
@@ -340,7 +345,7 @@ class WC_Amazon_Payments_Advanced_Admin {
 		if ( ! $anniversary_date || ! $hidden_until_date ) {
 			$anniversary_date  = time();
 			$hidden_until_date = strtotime( '+1 month' );
-			update_option( 'amazon_payments_advanced_anniversary_date', $anniversary_date );
+			update_option( 'amazon_payments_advanced_enabled_anniversary_date', $anniversary_date );
 			update_option( 'amazon_payments_advanced_hidden_until_date', $hidden_until_date );
 		}
 
@@ -407,7 +412,7 @@ class WC_Amazon_Payments_Advanced_Admin {
 	public function ajax_dismiss_review_prompt() {
 		check_ajax_referer( 'amazon_pay_dismiss_review_prompt', 'nonce' );
 
-		$anniversary_date = get_option( 'amazon_payments_advanced_anniversary_date' );
+		$anniversary_date = get_option( 'amazon_payments_advanced_enabled_anniversary_date' );
 
 		// Start from the stored anniversary date.
 		// Add a year in each loop until the result is in the future.
@@ -482,7 +487,7 @@ class WC_Amazon_Payments_Advanced_Admin {
 			'home_url'              => home_url( '', 'https' ),
 			'simple_path_url'       => wc_apa()->onboarding_handler->get_simple_path_registration_url(),
 			'public_key'            => WC_Amazon_Payments_Advanced_Merchant_Onboarding_Handler::get_migration_status() ? wc_apa()->onboarding_handler->get_public_key() : wc_apa()->onboarding_handler->get_public_key( false, true ),
-			'privacy_url'           => get_option( 'wp_page_for_privacy_policy' ) ? get_permalink( (int) get_option( 'wp_page_for_privacy_policy' ) ) : '',
+			'privacy_url'           => get_privacy_policy_url(),
 			'description'           => WC_Amazon_Payments_Advanced::get_site_description(),
 			'ajax_url'              => admin_url( 'admin-ajax.php' ),
 			'credentials_nonce'     => wp_create_nonce( 'amazon_pay_check_credentials' ),

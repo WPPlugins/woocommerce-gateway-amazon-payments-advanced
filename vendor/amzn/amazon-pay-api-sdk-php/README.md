@@ -7,9 +7,9 @@ If you need to make an Amazon Pay API call that uses the mws.amazonservices.com|
 
 ## Requirements
 
-* PHP 5.5 or higher, but highly recommended to use only the latest PHP version, and update often, to ensure current security fixes are applied
+* PHP 5.6.1 or higher, but highly recommended to use only the latest PHP version, and update often, to ensure current security fixes are applied
 * Curl 7.18 or higher
-* phpseclib 2.0
+* phpseclib 3.0.34 or higher
 
 ## SDK Installation
 
@@ -51,7 +51,7 @@ openssl rsa -in private.pem -pubout > public.pub
 The first command above generates a private key and the second line uses the private key to generate a public key.
 
 To associate the key with your account, follow the instructions here to
-[Get your Public Key ID](http://amazonpaycheckoutintegrationguide.s3.amazonaws.com/amazon-pay-checkout/get-set-up-for-integration.html#4-get-your-public-key-id).
+[Get your Public Key ID](https://developer.amazon.com/docs/amazon-pay-checkout/get-set-up-for-integration.html#5-get-your-public-key-id).
 
 ## Namespace
 
@@ -125,7 +125,7 @@ Please note that your solution provider account must have a pre-existing relatio
 * **getAuthorizationToken**($mwsAuthToken, $merchantId, $headers = null) &#8594; GET to "$version/authorizationTokens/$mwsAuthToken?merchantId=$merchantId"
 
 ## Amazon Checkout v2 API
-[API Integration Guide](https://amazonpaycheckoutintegrationguide.s3.amazonaws.com/amazon-pay-api-v2/introduction.html)
+[API Integration Guide](https://developer.amazon.com/docs/amazon-pay-api-v2/introduction.html)
 
 The $headers field is not optional for create/POST calls below because it requires, at a minimum, the x-amz-pay-idempotency-key header:
 
@@ -133,37 +133,72 @@ The $headers field is not optional for create/POST calls below because it requir
     $headers = array('x-amz-pay-idempotency-key' => uniqid());
 ```
 
-### Amazon Checkout v2 Buyer object
+### Amazon Checkout v2 Buyer APIs
 * **getBuyer**($buyerToken, $headers = null) &#8594; GET to "$version/buyers/$buyerToken"
 
-### Amazon Checkout v2 CheckoutSession object
+### Amazon Checkout v2 CheckoutSession APIs
 * **createCheckoutSession**($payload, $headers) &#8594; POST to "$version/checkoutSessions"
 * **getCheckoutSession**($checkoutSessionId, $headers = null) &#8594; GET to "$version/checkoutSessions/$checkoutSessionId"
 * **updateCheckoutSession**($checkoutSessionId, $payload, $headers = null) &#8594; PATCH to "$version/checkoutSessions/$checkoutSessionId"
 * **completeCheckoutSession**($checkoutSessionId, $payload, $headers = null) &#8594; POST to "$version/checkoutSessions/$checkoutSessionId/complete"
 
-### Amazon Checkout v2 ChargePermission object
+### Amazon Checkout v2 ChargePermission APIs
 * **getChargePermission**($chargePermissionId, $headers = null) &#8594; GET to "$version/chargePermissions/$chargePermissionId"
 * **updateChargePermission**($chargePermissionId, $payload, $headers = null) &#8594; PATCH to "$version/chargePermissions/$chargePermissionId"
 * **closeChargePermission**($chargePermissionId, $payload, $headers = null) &#8594; DELETE to "$version/chargePermissions/$chargePermissionId/close"
 
-### Amazon Checkout v2 Charge object
+### Amazon Checkout v2 Charge APIs
 * **createCharge**($payload, $headers) &#8594; POST to "$version/charges"
 * **getCharge**($chargeId, $headers = null) &#8594; GET to "$version/charges/$chargeId"
+* **updateCharge**($chargeId, $payload, $headers) &#8594; PATCH to "$version/charges/$chargeId"
 * **captureCharge**($chargeId, $payload, $headers) &#8594; POST to "$version/charges/$chargeId/capture"
 * **cancelCharge**($chargeId, $payload, $headers = null) &#8594; DELETE to "$version/charges/$chargeId/cancel"
 
-### Amazon Checkout v2 Refund object
+### Amazon Checkout v2 Refund APIs
 * **createRefund**($payload, $headers) &#8594; POST to "$version/refunds"
 * **getRefund**($refundId, $headers = null) &#8594; GET to "$version/refunds/$refundId"
 
-## In-Store API
+### Amazon Pay v2 Reporting APIs
+* **getReports**($queryParameters = null, $headers = null) &#8594; GET to $version/reports
+* **getReportById**($reportId, $headers = null) &#8594; GET to $version/reports/&reportId
+* **getReportDocument**($reportDocumentId, $headers = null) &#8594; GET to $version/report-documents/$reportDocumentI
+* **getReportSchedules**($reportTypes = null, $headers = null) &#8594; GET to $version/report-schedules
+* **getReportScheduleById**($reportScheduleId, $headers = null) &#8594; GET to $version/report-schedules/$reportScheduleId
+* **createReport**($requestPayload, $headers = null) &#8594; POST to $version/reports
+* **createReportSchedule**($requestPayload, $headers = null) &#8594; POST to $version/report-schedules
+* **cancelReportSchedule**($reportScheduleId, $headers = null) &#8594; DELETE to $version/report-schedules/$reportScheduleId
+* **getDisbursements**($queryParameters, $headers = null) &#8594; GET to $version/disbursements
+
+## In-Store APIs
 Please contact your Amazon Pay Account Manager before using the In-Store API calls in a Production environment to obtain a copy of the In-Store Integration Guide.
 
 * **instoreMerchantScan**($payload, $headers = null) &#8594; POST to "$version/in-store/merchantScan"
 * **instoreCharge**($payload, $headers = null) &#8594; POST to "$version/in-store/charge"
 * **instoreRefund**($payload, $headers = null) &#8594; POST to "$version/in-store/refund"
 
+### Amazon Checkout v2 SPC APIs
+* **finalizeCheckoutSession**($checkoutSessionId, $payload, $headers = null) &#8594; POST to "$version/checkoutSessions/$checkoutSessionId/finalize"
+
+### Amazon Checkout v2 Merchant Onboarding & Account Management APIs
+* **registerAmazonPayAccount**($payload, $headers = null) &#8594; POST to "$version/merchantAccounts"
+* **updateAmazonPayAccount**($merchantAccountId, $payload, $headers = null) &#8594; PATCH to "$version/merchantAccounts/$merchantAccountId"
+* **deleteAmazonPayAccount**($merchantAccountId, $headers = null) &#8594; DELETE to "$version/merchantAccounts/$merchantAccountId"
+
+### Amazon Checkout v2 Account Management APIs
+* **createMerchantAccount**($payload, $headers) &#8594; POST to "$version/merchantAccounts"
+* **updateMerchantAccount**($merchantAccountId, $payload, $headers) &#8594; PATCH to "$version/merchantAccounts/$merchantAccountId"
+* **claimMerchantAccount**($merchantAccountId, $payload, $headers) &#8594; POST to "$version/merchantAccounts/$merchantAccountId/claim"
+* **createStore**($merchantAccountId, $payload, $headers) &#8594; POST to "$version/merchantAccounts/$merchantAccountId/stores"
+* **updateStore**($merchantAccountId, $storeId, $payload, $headers) &#8594; PATCH to "$version/merchantAccounts/$merchantAccountId/stores/$storeId"
+
+### Amazon Checkout v2 Dispute APIs
+* **createDispute**($payload, $headers) &#8594; POST to $version/disputes
+* **getDispute**($disputeId, $headers = null) &#8594; GET to $version/disputes/$disputeId
+* **updateDispute**($disputeId, $payload, $headers = null) &#8594; PATCH to $version/disputes/$disputeId
+* **contestDispute**($disputeId, $payload, $headers = null) &#8594; POST to $version/disputes/$disputeId/contest
+
+### Amazon Checkout v2 File APIs
+* **uploadFile**($payload, $headers) &#8594; POST to $version/files
 
 # Using Convenience Functions
 
@@ -330,9 +365,9 @@ An alternate way to do Step 2 would be to use PHP arrays and programmatically ge
     include 'vendor/autoload.php';
 
     $amazonpay_config = array(
-        'public_key_id' => 'MY_PUBLIC_KEY_ID',
-        'private_key'   => 'keys/private.pem',
-        'region'        => 'US',
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',  // Path to RSA Private Key (or a string representation)
+        'region'        => 'YOUR_REGION_CODE',
         'sandbox'       => true,
         'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
         'integrator_id'      => 'AXXXXXXXXXXXXX',   // (optional) Solution Provider Platform Id in Amz UID Format
@@ -373,9 +408,9 @@ An alternate way to do Step 2 would be to use PHP arrays and programmatically ge
     include 'vendor/autoload.php';
 
     $amazonpay_config = array(
-        'public_key_id' => 'MY_PUBLIC_KEY_ID',
-        'private_key'   => 'keys/private.pem',
-        'region'        => 'US',
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',  // Path to RSA Private Key (or a string representation)
+        'region'        => 'YOUR_REGION_CODE',
         'sandbox'       => true,
         'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
         'integrator_id'      => 'AXXXXXXXXXXXXX',   // (optional) Solution Provider Platform Id in Amz UID Format
@@ -427,9 +462,9 @@ An alternate way to do Step 2 would be to use PHP arrays and programmatically ge
     include 'vendor/autoload.php';
 
     $amazonpay_config = array(
-        'public_key_id' => 'MY_PUBLIC_KEY_ID',
-        'private_key'   => 'keys/private.pem',
-        'region'        => 'US',
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',  // Path to RSA Private Key (or a string representation)
+        'region'        => 'YOUR_REGION_CODE',
         'sandbox'       => true,
         'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
         'integrator_id'      => 'AXXXXXXXXXXXXX',   // (optional) Solution Provider Platform Id in Amz UID Format
@@ -472,16 +507,328 @@ An alternate way to do Step 2 would be to use PHP arrays and programmatically ge
     ?>
 ```
 
-## Amazon Checkout v2 - Capture Charge
+## Amazon Checkout v2 - Complete Checkout Session API
+
+```php
+<?php
+    include 'vendor/autoload.php';
+    
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',  // Path to RSA Private Key (or a string representation)
+        'region'        => 'YOUR_REGION_CODE',
+        'sandbox'       => true,
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
+        'integrator_id'      => 'AXXXXXXXXXXXXX',   // (optional) Solution Provider Platform Id in Amz UID Format
+        'integrator_version' => '1.2.3',            // (optional) Solution Provider Plugin Version in Semantic Versioning Format
+        'platform_version'   => '0.0.4'            // (optional) Solution Provider Platform Version in Semantic Versioning Format
+    );
+    
+    $payload = array(
+        'chargeAmount' => array(
+            'amount' => '14.00',
+            'currencyCode' => 'USD'
+        )
+    );
+    
+    try {
+        $checkoutSessionId = '00000000-0000-0000-0000-000000000000';
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->completeCheckoutSession($checkoutSessionId, $payload);
+        
+        if ($result['status'] === 202) {
+            // Charge Permission is in AuthorizationInitiated state
+            $response = json_decode($result['response'], true);
+            $checkoutSessionState = $response['statusDetails']['state'];
+            $chargeId = $response['chargeId'];
+            $chargePermissionId = $response['chargePermissionId'];
+        } 
+        else if ($result['status'] === 200) {
+            $response = json_decode($result['response'], true);
+            $checkoutSessionState = $response['statusDetails']['state'];
+            $chargePermissionId = $response['chargePermissionId'];
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'] . "\n";
+        }
+    } catch (Exception $e) {
+        // handle the exception
+        echo $e;
+    }
+?>
+```
+
+## Amazon Checkout v2 - Get Charge Permission API
+
+```php
+<?php
+    include 'vendor/autoload.php';
+    
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',  // Path to RSA Private Key (or a string representation)
+        'region'        => 'YOUR_REGION_CODE',
+        'sandbox'       => true,
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
+        'integrator_id'      => 'AXXXXXXXXXXXXX',   // (optional) Solution Provider Platform Id in Amz UID Format
+        'integrator_version' => '1.2.3',            // (optional) Solution Provider Plugin Version in Semantic Versioning Format
+        'platform_version'   => '0.0.4'            // (optional) Solution Provider Platform Version in Semantic Versioning Format
+    );
+
+    try {
+        $chargePermissionId = 'S01-0000000-0000000';
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->getChargePermission($chargePermissionId);
+        
+        if ($result['status'] === 200) {
+            $response = json_decode($result['response'], true);
+            $chargePermissionState = $response['statusDetails']['state'];
+
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'];
+        }
+    } catch (Exception $e) {
+        // handle the exception
+        echo $e;
+    }
+?>
+```
+
+## Amazon Checkout v2 - Update Charge Permission API
+
+```php
+<?php
+    include 'vendor/autoload.php';
+    
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',  // Path to RSA Private Key (or a string representation)
+        'region'        => 'YOUR_REGION_CODE',
+        'sandbox'       => true,
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
+        'integrator_id'      => 'AXXXXXXXXXXXXX',   // (optional) Solution Provider Platform Id in Amz UID Format
+        'integrator_version' => '1.2.3',            // (optional) Solution Provider Plugin Version in Semantic Versioning Format
+        'platform_version'   => '0.0.4'            // (optional) Solution Provider Platform Version in Semantic Versioning Format
+    );
+
+    $payload = array(
+        'merchantMetadata' => array(
+            'merchantReferenceId' => '32-41-323141-32',
+            'merchantStoreName' => 'AmazonTestStoreFront',
+            'noteToBuyer' => 'Some Note to buyer',
+            'customInformation' => ''   
+        )
+    );
+
+    try {
+        $chargePermissionId = 'S01-0000000-0000000';
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->updateChargePermission($chargePermissionId, $payload);
+        
+        if ($result['status'] === 200) {
+            $response = json_decode($result['response'], true);
+            
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'];
+        }
+    } catch (Exception $e) {
+        // handle the exception
+        echo $e;
+    }
+?>
+```
+
+## Amazon Checkout v2 - Close Charge Permission API
+
+```php
+<?php
+    include 'vendor/autoload.php';
+    
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',  // Path to RSA Private Key (or a string representation)
+        'region'        => 'YOUR_REGION_CODE',
+        'sandbox'       => true,
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
+        'integrator_id'      => 'AXXXXXXXXXXXXX',   // (optional) Solution Provider Platform Id in Amz UID Format
+        'integrator_version' => '1.2.3',            // (optional) Solution Provider Plugin Version in Semantic Versioning Format
+        'platform_version'   => '0.0.4'            // (optional) Solution Provider Platform Version in Semantic Versioning Format
+    );
+
+    $payload = array(
+        'closureReason' => 'No more charges required',
+        'cancelPendingCharges' => false
+    );
+
+    try {
+        $chargePermissionId = 'S01-0000000-0000000';
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->closeChargePermission($chargePermissionId, $payload);
+        
+        if ($result['status'] === 200) {
+            $response = json_decode($result['response'], true);
+            $chargePermissionState = $response['statusDetails']['state'];
+            
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'];
+        }
+    } catch (Exception $e) {
+        // handle the exception
+        echo $e;
+    }
+?>
+```
+
+## Amazon Checkout v2 - Create Charge API
+
+```php
+<?php
+
+    include 'vendor/autoload.php';
+
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem', // Path to RSA Private Key (or a string representation)
+        'region'        => 'YOUR_REGION_CODE',
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
+        'sandbox'       => true,
+        'integrator_id'      => 'AXXXXXXXXXXXXX',   // (optional) Solution Provider Platform Id in Amz UID Format
+        'integrator_version' => '1.2.3',            // (optional) Solution Provider Plugin Version in Semantic Versioning Format
+        'platform_version'   => '0.0.4'            // (optional) Solution Provider Platform Version in Semantic Versioning Format
+    );
+        
+    $payload = array(
+        'chargePermissionId' => 'S01-0000000-0000000',
+        'chargeAmount' => array(
+            'amount' => '14.00',
+            'currencyCode' => 'USD'
+        ),
+        'captureNow' => true,
+        'softDescriptor' => 'Descriptor',
+        'canHandlePendingAuthorization' => false 
+    );
+
+    $headers = array('x-amz-pay-Idempotency-Key' => uniqid());
+
+    try {
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->createCharge($payload, $headers);
+        
+        if ($result['status'] === 201) {
+            $response = json_decode($result['response'], true);
+            $chargeState = $response['statusDetails']['state'];
+            $chargeId = $response['chargeId'];
+
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'];
+        }
+    } catch (Exception $e) {
+        // handle the exception
+        echo $e;
+    }
+?>
+```
+
+## Amazon Checkout v2 - Get Charge API
+
+```php
+<?php
+
+    include 'vendor/autoload.php';
+
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem', // Path to RSA Private Key (or a string representation)
+        'region'        => 'YOUR_REGION_CODE',
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
+        'sandbox'       => true,
+        'integrator_id'      => 'AXXXXXXXXXXXXX',   // (optional) Solution Provider Platform Id in Amz UID Format
+        'integrator_version' => '1.2.3',            // (optional) Solution Provider Plugin Version in Semantic Versioning Format
+        'platform_version'   => '0.0.4'            // (optional) Solution Provider Platform Version in Semantic Versioning Format
+    );
+        
+    try {
+        $chargeId = 'S01-0000000-0000000-C000000';
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->getCharge($chargeId);
+        
+        if ($result['status'] === 200) {
+            $response = json_decode($result['response'], true);
+            $chargeState = $response['statusDetails']['state'];
+
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'];
+        }
+    } catch (Exception $e) {
+        // handle the exception
+        echo $e;
+    }
+?>
+```
+
+## Amazon Checkout v2 - Update Charge API
+**Please note that is API is supported only for PSPs (Payment Service Provider)**
+
+```php
+<?php
+
+    include 'vendor/autoload.php';
+
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem', // Path to RSA Private Key (or a string representation)
+        'region'        => 'YOUR_REGION_CODE',
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
+        'sandbox'       => true,
+        'integrator_id'      => 'AXXXXXXXXXXXXX',   // (optional) Solution Provider Platform Id in Amz UID Format
+        'integrator_version' => '1.2.3',            // (optional) Solution Provider Plugin Version in Semantic Versioning Format
+        'platform_version'   => '0.0.4'            // (optional) Solution Provider Platform Version in Semantic Versioning Format
+    );
+        
+    $payload = array(
+        'statusDetails' => array(
+            'state' => 'Canceled',
+            'reasonCode' => 'ExpiredUnused'
+        )
+    );
+
+    $headers = [
+        'x-amz-pay-idempotency-key' => uniqid()
+    ];
+
+    try {
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->updateCharge('S03-XXXXXX-XXXXXX-XXXXXX', $payload, $headers);
+        
+        if ($result['status'] === 200) {
+            // success
+            $response = $result['response'];
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'] . "\n";
+        }
+    } catch (\Exception $e) {
+        echo $e . "\n";
+        http_response_code(500);
+    }
+?>
+```
+
+## Amazon Checkout v2 - Capture Charge API
 
 ```php
     <?php
     include 'vendor/autoload.php';
 
     $amazonpay_config = array(
-        'public_key_id' => 'MY_PUBLIC_KEY_ID',
-        'private_key'   => 'keys/private.pem',
-        'region'        => 'US',
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',  // Path to RSA Private Key (or a string representation)
+        'region'        => 'YOUR_REGION_CODE',
         'sandbox'       => true,
         'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
         'integrator_id'      => 'AXXXXXXXXXXXXX',   // (optional) Solution Provider Platform Id in Amz UID Format
@@ -518,6 +865,176 @@ An alternate way to do Step 2 would be to use PHP arrays and programmatically ge
         echo $e . "\n";
     }
     ?>
+```
+
+## Amazon Checkout v2 - Cancel Charge API
+
+```php
+<?php 
+
+    include 'vendor/autoload.php';
+    
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem', // Path to RSA Private Key (or a string representation)
+        'region'        => 'YOUR_REGION_CODE',
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
+        'sandbox'       => true,
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
+        'integrator_id'      => 'AXXXXXXXXXXXXX',   // (optional) Solution Provider Platform Id in Amz UID Format
+        'integrator_version' => '1.2.3',            // (optional) Solution Provider Plugin Version in Semantic Versioning Format
+        'platform_version'   => '0.0.4'            // (optional) Solution Provider Platform Version in Semantic Versioning Format
+    );  
+
+    $payload = array(
+        'cancellationReason' => 'REASON DESCRIPTION'
+    );
+
+    try {
+        $chargeId = 'S01-0000000-0000000-C000000';
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->cancelCharge($chargeId, $payload);
+        
+        if ($result['status'] === 200) {
+            $response = json_decode($result['response'], true);
+            $chargeState = $response['statusDetails']['state'];
+            
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'];
+        }
+    } catch (Exception $e) {
+        // handle the exception
+        echo $e;
+    }
+?>
+```
+
+## Amazon Checkout v2 - Create Refund API
+
+```php
+<?php
+
+    include 'vendor/autoload.php';
+
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem', // Path to RSA Private Key (or a string representation)
+        'region'        => 'YOUR_REGION_CODE',
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
+        'sandbox'       => true,
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
+        'integrator_id'      => 'AXXXXXXXXXXXXX',   // (optional) Solution Provider Platform Id in Amz UID Format
+        'integrator_version' => '1.2.3',            // (optional) Solution Provider Plugin Version in Semantic Versioning Format
+        'platform_version'   => '0.0.4'            // (optional) Solution Provider Platform Version in Semantic Versioning Format
+    );
+        
+    $payload = array(
+        'chargeId' => 'S01-0000000-0000000-C000000',
+        'refundAmount' => array(
+            'amount' => '14.00',
+            'currencyCode' => 'USD'
+        ),
+        'softDescriptor' => 'Descriptor'
+    );
+
+    $headers = array('x-amz-pay-Idempotency-Key' => uniqid());
+
+    try {
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->createRefund($payload, $headers);
+        
+        if ($result['status'] === 201) {
+            $response = json_decode($result['response'], true);
+            $refundState = $response['statusDetails']['state'];
+            $refundId = $response['refundId'];
+
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'];
+        }
+    } catch (Exception $e) {
+        // handle the exception
+        echo $e;
+    }
+?>
+```
+
+## Amazon Checkout v2 - Get Refund API
+
+```php
+<?php
+
+    include 'vendor/autoload.php';
+
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem', // Path to RSA Private Key (or a string representation)
+        'region'        => 'YOUR_REGION_CODE',
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
+        'sandbox'       => true,
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
+        'integrator_id'      => 'AXXXXXXXXXXXXX',   // (optional) Solution Provider Platform Id in Amz UID Format
+        'integrator_version' => '1.2.3',            // (optional) Solution Provider Plugin Version in Semantic Versioning Format
+        'platform_version'   => '0.0.4'            // (optional) Solution Provider Platform Version in Semantic Versioning Format
+    );
+        
+    try {
+        $refundId = 'S01-0000000-0000000-R000000'
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->getRefund($refundId);
+        
+        if ($result['status'] === 200) {
+            $response = json_decode($result['response'], true);
+            $chargeState = $response['statusDetails']['state'];
+
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'];
+        }
+    } catch (Exception $e) {
+        // handle the exception
+        echo $e;
+    }
+?>
+```
+
+## Amazon Checkout v2 - Get Buyer API
+
+```php
+<?php
+    include 'vendor/autoload.php';
+
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem', // Path to RSA Private Key (or a string representation)
+        'region'        => 'YOUR_REGION_CODE', 
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
+        'sandbox'       => true,
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
+        'integrator_id'      => 'AXXXXXXXXXXXXX',   // (optional) Solution Provider Platform Id in Amz UID Format
+        'integrator_version' => '1.2.3',            // (optional) Solution Provider Plugin Version in Semantic Versioning Format
+        'platform_version'   => '0.0.4'            // (optional) Solution Provider Platform Version in Semantic Versioning Format
+    );
+            
+    try {
+        $buyerToken = 'BUYER_TOKEN';
+        
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->getBuyer($buyerToken);
+            
+        if ($result['status'] === 200) {
+            $response = json_decode($result['response'], true);
+
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'];
+        }
+    } catch (Exception $e) {
+        // handle the exception
+        echo $e;
+    }
+?>
 ```
 
 # Generate Button Signature (helper function)
@@ -943,4 +1460,651 @@ Example call to createSignature function with values:
             echo $e . "\n";
         }
     ?>
+
+```
+## Amazon Checkout v2 Reporting APIs - GetDisbursements API
+
+```php
+<?php
+include 'vendor/autoload.php';
+
+$amazonpay_config = array(
+    'public_key_id' => 'MY_PUBLIC_KEY_ID',
+    'private_key'   => 'keys/private.pem',
+    'region'        => 'US',
+    'sandbox'       => false
+);
+
+try {
+    $queryParameters = array(
+        'startTime' => '20240301T224539Z',
+        'endTime' => '20240330T230345Z',
+        'pageSize' => '10',
+        'nextToken' => ''
+    );
+
+    $headers = array('x-amz-pay-Idempotency-Key' => uniqid());
+    $client = new Amazon\Pay\API\Client($amazonpay_config);
+    $result = $client->getDisbursements($queryParameters, $headers);
+    print_r($result);
+} catch (\Exception $e) {
+    // handle the exception
+    echo $e . "\n";
+}
+?>
+```
+
+## Amazon Checkout v2 SPC - finalizeCheckoutSession API
+
+```php
+<?php
+include 'vendor/autoload.php';
+require_once 'Amazon/Pay/API/Client.php';
+$amazonpay_config = array(
+    'public_key_id' => 'MY_PUBLIC_KEY_ID',
+    'private_key'   => 'keys/private.pem',
+    'region'        => 'US',
+    'sandbox'       => true,
+    'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2',
+);
+try{
+    $payload =  array(
+        "shippingAddress" => array(
+            "name" => "Susie Smith",
+            "addressLine1" => "10 Ditka Ave",
+            "addressLine2" => "Suite 2500",
+            "city" => "Chicago",
+            "county" => null,
+            "district" => null,
+            "stateOrRegion" => "IL",
+            "postalCode" => "60602",
+            "countryCode" => "US",
+            "phoneNumber" => "800-000-0000"
+        ),
+        "billingAddress" => null,
+        "chargeAmount" => array(
+            "amount" => "10",
+            "currencyCode" => "USD"
+        ),
+        "totalOrderAmount" => array(
+            "amount" => "10",
+            "currencyCode" => "USD"
+        ),
+        "paymentIntent" => "Confirm",
+        "canHandlePendingAuthorization" => "false"
+    );
+    $headers = array('x-amz-pay-Idempotency-Key' => uniqid());
+    $client = new Amazon\Pay\API\Client($amazonpay_config);
+    $checkoutSessionId = "your-checkout-session-id";
+    $result = $client->finalizeCheckoutSession($checkoutSessionId,$payload, $headers);
+if ($result['status'] === 200) {
+    // success
+    $response = $result['response'];
+    echo $response;
+} else {
+    // check the error
+    echo 'status=' . $result['status'] . '; response=' . $result['response'] . "\n";
+}
+} catch (\Exception $e) {
+// handle the exception
+echo $e . "\n";
+}
+?>
+```
+# Sample codes for Account Management APIs
+For more details related to Account Management APIs, please refer to this [Integration Guide](https://developer.amazon.com/docs/amazon-pay-registration/jp-merchant-onboarding-and-account-management-APIs.html).
+
+## Amazon Checkout v2 Account Management APIs - createMerchantAccount API
+
+```php
+<?php
+    include 'vendor/autoload.php';
+    require_once 'Amazon/Pay/API/Client.php';
+
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',
+        'region'        => 'JP',
+        'algorithm'      => 'AMZN-PAY-RSASSA-PSS-V2'
+    );
+
+    try {
+
+        $payload = array(
+        "uniqueReferenceId" => "Unique_Reference_Id",       // Mandatory
+        "ledgerCurrency" => "JPY",
+        "businessInfo" => array(
+            "email" => "abhi@abc.com",
+            "businessType" => "CORPORATE",
+            "businessLegalName" => "密林コーヒー",
+            "businessCategory" => "Beauty",
+            "businessAddress" => array(
+                "addressLine1" => "扇町４丁目５－１",
+                "addressLine2" => "フルフィルメントセンタービル",
+                "city" => "小田原市",
+                "stateOrRegion" => "神奈川県",
+                "postalCode" => "250-0001",
+                "countryCode" => "JP",
+                "phoneNumber" => array(
+                    "countryCode" => "81",
+                    "number" => "2062062061"
+                )
+            ),
+            "businessDisplayName" => "Abhi's Cafe",
+            "annualSalesVolume" => array(
+                "amount" => "100000",
+                "currencyCode" => "JPY"
+            ),
+            "countryOfEstablishment" => "JP",
+            "customerSupportInformation" => array(
+                "customerSupportEmail" => "test.merchant_abhi@abc.com",
+                "customerSupportPhoneNumber" => array(
+                    "countryCode" => "1",
+                    "number" => "1234567",
+                    "extension" => "123"
+                )
+            )
+        ),
+        "beneficiaryOwners" => [array(
+                "personFullName" => "Abhishek Kumar",
+                "residentialAddress" => array(
+                    "addressLine1" => "扇町４丁目５－１",
+                    "addressLine2" => "フルフィルメントセンタービル",
+                    "city" => "小田原市",
+                    "stateOrRegion" => "神奈川県",
+                    "postalCode" => "250-0001",
+                    "countryCode" => "JP",
+                    "phoneNumber" => array(
+                        "countryCode" => "81",
+                        "number" => "2062062061"
+                    )
+                )
+        )],
+        "primaryContactPerson" => array(
+            "personFullName" => "Abhishek Kumar"
+        ),
+        "integrationInfo" => array(
+            "ipnEndpointUrls" => array(
+                "https://yourdomainname.com/ipnendpoint1",
+                "https://yourdomainname.com/ipnendpoint2"
+            )
+        ),
+        "stores" => array(
+            array(
+                "domainUrls" => array(
+                    "https://yourdomainname.com"
+                ),
+                "storeName" => "Rufus's Cafe",
+                "privacyPolicyUrl" => "https://yourdomainname.com/privacy",
+                "storeStatus" => array(
+                    "state" => "ACTIVE",
+                    "reasonCode" => null
+                )
+            )
+        ),
+        "merchantStatus" => array(
+            "statusProvider" => "Ayden",
+            "state" => "ACTIVE",
+            "reasonCode" => null
+        )
+    );
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->createMerchantAccount($payload, $headers);
+        print_r($result);
+
+        if ($result['status'] === 201) {
+            // success
+            $response = $result['response'];
+            print_r($response);
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'] . "\n";
+        }
+    } catch (\Exception $e) {
+        // handle the exception
+        echo $e . "\n";
+    }
+?>
+```
+
+## Amazon Checkout v2 Account Management APIs - updateMerchantAccount API
+
+```php
+<?php
+    include 'vendor/autoload.php';
+    require_once 'Amazon/Pay/API/Client.php';
+
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',
+        'region'        => 'JP',
+        'algorithm'      => 'AMZN-PAY-RSASSA-PSS-V2'
+    );
+
+    try {
+
+    $payload = array(
+        "businessInfo" => array(
+            "email" => "abhi_updated@abc.com",
+            "businessType" => "CORPORATE",
+            "businessLegalName" => "密林コーヒー",
+            "businessCategory" => "Beauty",
+            "businessAddress" => array(
+                "addressLine1" => "扇町４丁目５－１",
+                "addressLine2" => "フルフィルメントセンタービル",
+                "city" => "小田原市",
+                "stateOrRegion" => "神奈川県",
+                "postalCode" => "250-0025",
+                "countryCode" => "JP",
+                "phoneNumber" => array(
+                    "countryCode" => "81",
+                    "number" => "2062062065"
+                )
+            ),
+            "businessDisplayName" => "Abhi's Golden Cafe",
+            "annualSalesVolume" => array(
+                "amount" => "500000",
+                "currencyCode" => "JPY"
+            ),
+            "countryOfEstablishment" => "JP",
+            "customerSupportInformation" => array(
+                "customerSupportEmail" => "test.merchant_abhi@abc.com",
+                "customerSupportPhoneNumber" => array(
+                    "countryCode" => "1",
+                    "number" => "9999999",
+                    "extension" => "123"
+                )
+              )
+           )
+        );
+
+        $headers = array('x-amz-pay-authtoken' => 'AUTH_TOKEN');
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $merchantAccountId = "YOUR_MERCHANT_ID";
+        $result = $client->updateMerchantAccount($merchantAccountId, $payload, $headers);
+
+        if ($result['status'] === 200) {
+            // success
+            $response = $result['response'];
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'] . "\n";
+        }
+    } catch (\Exception $e) {
+        // handle the exception
+        echo $e . "\n";
+    }
+?>
+```
+
+## Amazon Checkout v2 Account Management APIs - claimMerchantAccount API
+
+```php
+<?php
+    include 'vendor/autoload.php';
+    require_once 'Amazon/Pay/API/Client.php';
+
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',
+        'region'        => 'JP',
+        'algorithm'      => 'AMZN-PAY-RSASSA-PSS-V2'
+    );
+
+    try {
+
+        $payload = array(
+            "uniqueReferenceId" => "Unique_Reference_Id"    // Mandatory
+        );
+
+        $headers = array('x-amz-pay-Idempotency-Key' => uniqid());
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $merchantAccountId = "YOUR_MERCHANT_ID";
+        $result = $client->claimMerchantAccount($merchantAccountId, $payload, $headers = null);
+
+        if ($result['status'] === 303 || $result['status'] === 200) {
+            // success
+            $response = $result['response'];
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'] . "\n";
+        }
+    } catch (\Exception $e) {
+        // handle the exception
+        echo $e . "\n";
+    }
+?>
+```
+
+## Amazon Checkout v2 Dispute APIs - Create Dispute API
+
+```php
+<?php
+    include 'vendor/autoload.php';
+    require_once 'Amazon/Pay/API/Client.php';
+    use Amazon\Pay\API\Constants\DisputeFilingReason;
+
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',
+        'region'        => 'JP',
+        'algorithm'      => 'AMZN-PAY-RSASSA-PSS-V2'
+    );
+
+    $creationTimestamp = time(); // Equivalent to System.currentTimeMillis() / 1000L in Java
+    $merchantResponseDeadline = $creationTimestamp + (14 * 24 * 60 * 60); // Adding 14 days in seconds
+
+    $payload = [
+        "chargeId" => 'S03-XXXXXX-XXXXXX-XXXXXX',
+        "providerMetadata" => [
+            "providerDisputeId" => "AXXXXXXXXX"
+        ],
+        "disputeAmount" => [
+            "amount" => "1",
+            "currencyCode" => "JPY"
+        ],
+        "filingReason" => DisputeFilingReason::PRODUCT_NOT_RECEIVED,
+        "creationTimestamp" => $creationTimestamp,
+        "statusDetails" => [
+            "state" => "ActionRequired"
+        ],
+        "merchantResponseDeadline" => $merchantResponseDeadline
+    ];
+
+    $headers = [
+        'x-amz-pay-idempotency-key' => uniqid()
+    ];
+
+    try {
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->createDispute($payload, $headers);
+        
+        if ($result['status'] === 200) {
+            // success
+            $response = $result['response'];
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'] . "\n";
+        }
+    } catch (\Exception $e) {
+        echo $e . "\n";
+        http_response_code(500);
+    }
+?>
+```
+
+### Amazon Checkout v2 Dispute APIs - Get Dispute API
+
+```php
+<?php
+    include 'vendor/autoload.php';
+    require_once 'Amazon/Pay/API/Client.php';
+
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',
+        'region'        => 'JP',
+        'algorithm'      => 'AMZN-PAY-RSASSA-PSS-V2'
+    );
+    
+    $disputeId = 'DIPSUTE_ID'; 
+    
+    try {
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->getDispute($disputeId);
+        
+        if ($result['status'] === 200) {
+            // success
+            $response = $result['response'];
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'] . "\n";
+        }
+    } catch (\Exception $e) {
+        echo $e . "\n";
+        http_response_code(500);
+    }
+?>
+```
+
+## Amazon Checkout v2 Dispute APIs - Update Dispute API
+
+```php
+<?php
+    include 'vendor/autoload.php';
+    require_once 'Amazon/Pay/API/Client.php';
+    use Amazon\Pay\API\Constants\DisputeResolution;
+    use Amazon\Pay\API\Constants\DisputeState;
+    use Amazon\Pay\API\Constants\DisputeReasonCode;
+
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',
+        'region'        => 'JP',
+        'algorithm'      => 'AMZN-PAY-RSASSA-PSS-V2'
+    );
+
+    $currentTimestamp = time(); 
+    $disputeId = 'DIPSUTE_ID'; 
+
+    $statusDetails = [
+        "resolution" => DisputeResolution::MERCHANT_WON,
+        "state" => DisputeState::RESOLVED,
+        "reasonCode" => DisputeReasonCode::MERCHANT_ACCEPTED_DISPUTE,
+        "reasonDescription" => "Merchant accepted the dispute request"
+    ];
+
+    $payload = [
+        "statusDetails" => $statusDetails,
+        "closureTimestamp" => $currentTimestamp
+    ];
+
+    try {
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->updateDispute($disputeId, $payload);
+        
+        if ($result['status'] === 200) {
+            // success
+            $response = $result['response'];
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'] . "\n";
+        }
+    } catch (\Exception $e) {
+        echo $e . "\n";
+        http_response_code(500);
+    }
+?>
+```
+
+## Amazon Checkout v2 Dispute APIs - Contest Dispute API
+
+```php
+<?php
+    include 'vendor/autoload.php';
+    require_once 'Amazon/Pay/API/Client.php';
+    use Amazon\Pay\API\Constants\EvidenceType;
+
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',
+        'region'        => 'JP',
+        'algorithm'      => 'AMZN-PAY-RSASSA-PSS-V2'
+    );
+
+    $payload = [];
+
+    $merchantEvidences[] = [
+        "evidenceType" => EvidenceType.TRACKING_NUMBER,
+        "fileId" => "FILE_ID",
+        "evidenceText" => "raw text supporting merchant evidence"
+    ];
+
+    $payload['merchantEvidences'] = $merchantEvidences;
+
+    try {
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->contestDispute('DIPSUTE_ID', $payload);
+    
+        if ($result['status'] === 200) {
+            // success
+            $response = $result['response'];
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'] . "\n";
+        }
+    } catch (\Exception $e) {
+        echo $e . "\n";
+        http_response_code(500);
+    }
+?>
+```
+
+## Amazon Checkout v2 File APIs - Upload File API
+
+```php
+<?php
+    include 'vendor/autoload.php';
+    require_once 'Amazon/Pay/API/Client.php';
+
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',
+        'region'        => 'JP',
+        'algorithm'      => 'AMZN-PAY-RSASSA-PSS-V2'
+    );
+
+    $payload = [];
+
+    $merchantEvidences[] = [
+        "evidenceType" => EvidenceType.TRACKING_NUMBER,
+        "fileId" => "FILE_ID",
+        "evidenceText" => "raw text supporting merchant evidence"
+    ];
+
+    $payload = [
+        "type" => "jpg",
+        "purpose" => "disputeEvidence"
+    ];
+
+    $headers = [
+        'x-amz-pay-idempotency-key' => uniqid()
+    ];
+
+    try {
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->uploadFile($payload, $headers);
+        
+        if ($result['status'] === 200) {
+            // success
+            $response = $result['response'];
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'] . "\n";
+        }
+    } catch (\Exception $e) {
+        echo $e . "\n";
+        http_response_code(500);
+    }
+?>
+```
+
+
+## Amazon Checkout v2 Account Management APIs - Create Store API
+
+Note: This API is restricted to allowlisted Solution Providers only.
+
+```php
+<?php
+    include 'vendor/autoload.php';
+    require_once 'Amazon/Pay/API/Client.php';
+
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',
+        'region'        => 'JP',
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2'
+    );
+
+    $payload = array(
+        'allowedOriginDomains' => array('https://example.com', 'https://www.example.com'),
+        'allowedRedirectURLs' => array('https://example.com/return', 'https://example.com/cancel'),
+        'storeName' => 'My Store',
+        'privacyPolicyUrl' => 'https://example.com/privacy',
+        'merchantLogoUrl' => 'https://example.com/logo.png'
+    );
+
+    $headers = array(
+        'x-amz-pay-authToken' => 'YOUR_AUTH_TOKEN'
+    );
+
+    $merchantAccountId = 'MERCHANT_ACCOUNT_ID';
+
+    try {
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->createStore($merchantAccountId, $payload, $headers);
+
+        if ($result['status'] === 201) {
+            // success
+            $response = json_decode($result['response'], true);
+            echo 'Store created: ' . $response['storeId'] . "\n";
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'] . "\n";
+        }
+    } catch (\Exception $e) {
+        echo $e . "\n";
+        http_response_code(500);
+    }
+?>
+```
+
+## Amazon Checkout v2 Account Management APIs - Update Store API
+
+Note: This API is restricted to allowlisted Solution Providers only.
+
+```php
+<?php
+    include 'vendor/autoload.php';
+    require_once 'Amazon/Pay/API/Client.php';
+
+    $amazonpay_config = array(
+        'public_key_id' => 'YOUR_PUBLIC_KEY_ID',
+        'private_key'   => 'keys/private.pem',
+        'region'        => 'JP',
+        'algorithm'     => 'AMZN-PAY-RSASSA-PSS-V2'
+    );
+
+    $payload = array(
+        'allowedOriginDomains' => array('https://updated-example.com', 'https://www.updated-example.com'),
+        'allowedRedirectURLs' => array('https://updated-example.com/return', 'https://updated-example.com/cancel'),
+        'storeName' => 'Updated Store Name',
+        'privacyPolicyUrl' => 'https://updated-example.com/privacy',
+        'merchantLogoUrl' => 'https://updated-example.com/new-logo.png'
+    );
+
+    $headers = array(
+        'x-amz-pay-authToken' => 'YOUR_AUTH_TOKEN'
+    );
+
+    $merchantAccountId = 'MERCHANT_ACCOUNT_ID';
+    $storeId = 'STORE_ID';
+
+    try {
+        $client = new Amazon\Pay\API\Client($amazonpay_config);
+        $result = $client->updateStore($merchantAccountId, $storeId, $payload, $headers);
+
+        if ($result['status'] === 200) {
+            // success
+            $response = json_decode($result['response'], true);
+            echo 'Store updated: ' . $response['storeId'] . "\n";
+        } else {
+            // check the error
+            echo 'status=' . $result['status'] . '; response=' . $result['response'] . "\n";
+        }
+    } catch (\Exception $e) {
+        echo $e . "\n";
+        http_response_code(500);
+    }
+?>
 ```

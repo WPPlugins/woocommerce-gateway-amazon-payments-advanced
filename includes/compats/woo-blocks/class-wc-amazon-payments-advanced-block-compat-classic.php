@@ -50,6 +50,8 @@ class WC_Amazon_Payments_Advanced_Block_Compat_Classic extends WC_Amazon_Payment
 			'amazonPayPreviewUrl' => esc_url( wc_apa()->plugin_url . '/build/images/amazon-pay-preview.png' ),
 			'action'              => wc_apa()->get_gateway()->get_current_cart_action(),
 			'allowedCurrencies'   => $this->get_allowed_currencies(),
+			'phoneRequired'       => wc_apa()->get_gateway()->phone_number_is_required(),
+			'phoneRequiredBase'   => wc_apa()->get_gateway()->phone_number_is_required_base(),
 		);
 	}
 
@@ -64,6 +66,7 @@ class WC_Amazon_Payments_Advanced_Block_Compat_Classic extends WC_Amazon_Payment
 
 		$script_data = include wc_apa()->path . '/build/js/payments-methods/classic/index.asset.php';
 		wp_register_script( 'amazon_payments_advanced_classic_block_compat', wc_apa()->plugin_url . '/build/js/payments-methods/classic/index' . $min . '.js', $script_data['dependencies'], $script_data['version'], true );
+		wp_set_script_translations( 'amazon_payments_advanced_classic_block_compat', 'woocommerce-gateway-amazon-payments-advanced' );
 
 		return array( 'amazon_payments_advanced_classic_block_compat' );
 	}

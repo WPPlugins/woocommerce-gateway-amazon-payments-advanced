@@ -8,13 +8,24 @@
     require_once 'ClientInterface.php';
     require_once 'ReportingClientInterface.php';
     require_once 'HttpCurl.php';
+    require_once 'MerchantOnboardingClientInterface.php';
+    require_once 'AccountManagementClientInterface.php';
+    require_once 'DisputeClientInterface.php';
  
-    class Client implements ClientInterface, ReportingClientInterface
+    class Client implements ClientInterface, ReportingClientInterface, MerchantOnboardingClientInterface, AccountManagementClientInterface, DisputeClientInterface
     {
-        const SDK_VERSION = '2.6.2';
+        const SDK_VERSION = '2.8.0';
         const SDK_LANGUAGE = 'PHP';
         const HASH_ALGORITHM = 'sha256';
         const API_VERSION = 'v2';
+        const ACCOUNT_MANAGEMENT = '/merchantAccounts';
+        const CLAIM = '/claim';
+        const DISBURSEMENTS = '/disbursements';
+        const CHARGES = '/charges';
+        const DISPUTES = '/disputes';
+        const CONTEST = '/contest';
+        const FILES = '/files';
+        const STORES = '/stores';
         
         private $config = array();
 
@@ -39,7 +50,14 @@
                 }
 
                 //V2 Algorithm accepts only 'eu', 'na' and 'jp' as region
-                $config['region'] =  $this->regionMappings[strtolower($config['region'])];
+                if (empty($config['region']) || !is_string($config['region'])) {
+                    throw new \Exception("Expecting config['region'] to be one of: " . implode(', ', array_keys($this->regionMappings)));
+                }
+                $region = strtolower($config['region']);
+                if (!isset($this->regionMappings[$region])) {
+                    throw new \Exception('Invalid region \'' . $config['region'] . '\'; expected one of: ' . implode(', ', array_keys($this->regionMappings)));
+                }
+                $config['region'] = $this->regionMappings[$region];
                 $this->config = $config;
 
                 if (!empty($config['sandbox'])) {
@@ -321,7 +339,34 @@
         {
             return 'amazon-pay-api-sdk-php/' . self::SDK_VERSION . ' ('
                 . 'PHP/' . phpversion() . '; '
-                . php_uname('s') . '/' . php_uname('m') . '/' . php_uname('r') . ')';
+                . self::getPhpUname('s') . '/' . self::getPhpUname('m') . '/' . self::getPhpUname('r') . ')';
+        }
+
+        /**
+         * Retrieves system information using the php_uname function if it's enabled
+         * 
+         * @param mode - A mode specifying the information to retrieve (e.g., 's' for the System name)
+         * @return string - System information or '(disabled)' if php_uname is disabled
+         */
+        public function getPhpUname($mode) {
+            $uname_disabled = self::_isDisabled(ini_get('disable_functions'), 'php_uname');
+            return $uname_disabled ? '(disabled)' : php_uname($mode);
+        }
+
+        /**
+         * Checks if a given function is disabled based on a comma-seperated string of disabled functions.
+         * 
+         * @param string $disableFunctionsOutput - String value of the 'disable_function' setting, as output by ini_get('disable_functions')
+         * @param string $functionName - Name of the function we are interesting in seeing whether or not it is disabled
+         * 
+         * @return bool - True if the function is disabled, false otherwise
+         */
+        private static function _isDisabled($disableFunctionsOutput, $functionName) {
+            $disabledFunctions = explode(',', $disableFunctionsOutput);
+            if(in_array($functionName, $disabledFunctions)) {
+                return true;
+            }
+            return false;
         }
 
         public function getPostSignedHeaders($http_request_method, $request_uri, $request_parameters, $request_payload, $other_presigned_headers = null)
@@ -489,7 +534,7 @@
                 // json_encode will fail if non-UTF-8 encodings are present, need to convert them to UTF-8
                 array_walk_recursive($payload, function (&$item) {
                     if (is_string($item) && mb_detect_encoding($item, 'UTF-8', true) === false) {
-                        $item = utf8_encode($item);
+                        $item = mb_convert_encoding($item, 'UTF-8');
                     }
                 });
 
@@ -629,25 +674,30 @@
 
         public function createCharge($payload, $headers)
         {
-            return $this->apiCall('POST', self::API_VERSION . '/charges', $payload, $headers);
+            return $this->apiCall('POST', self::API_VERSION . self::CHARGES, $payload, $headers);
+        }
+
+        public function updateCharge($chargeId, $payload, $headers)
+        {
+            return $this->apiCall('PATCH', self::API_VERSION . self::CHARGES . '/' . $chargeId, $payload, $headers);
         }
 
 
         public function getCharge($chargeId, $headers = null)
         {
-            return $this->apiCall('GET', self::API_VERSION . '/charges/' . $chargeId, null, $headers);
+            return $this->apiCall('GET', self::API_VERSION . self::CHARGES . '/' . $chargeId, null, $headers);
         }
 
 
         public function captureCharge($chargeId, $payload, $headers)
         {
-            return $this->apiCall('POST', self::API_VERSION . '/charges/' . $chargeId  . '/capture', $payload, $headers);
+            return $this->apiCall('POST', self::API_VERSION . self::CHARGES . '/' . $chargeId  . '/capture', $payload, $headers);
         }
 
 
         public function cancelCharge($chargeId, $payload, $headers = null)
         {
-            return $this->apiCall('DELETE', self::API_VERSION . '/charges/' . $chargeId  . '/cancel', $payload, $headers);
+            return $this->apiCall('DELETE', self::API_VERSION . self::CHARGES . '/' . $chargeId  . '/cancel', $payload, $headers);
         }
 
 
@@ -713,5 +763,85 @@
             return $this->apiCall('DELETE', self::API_VERSION . '/report-schedules/' . $reportScheduleId, null, $headers);
         }
 
+        public function getDisbursements($queryParameters, $headers = null)
+        {
+            return $this->apiCall('GET', self::API_VERSION . self::DISBURSEMENTS, null, $headers, $queryParameters);
+        }
 
+        /*
+        * FinalizeCheckoutSession API which enables Pay to validate payment critical attributes and also update book-keeping attributes present in merchantMetadata 
+        */
+        public function finalizeCheckoutSession($checkoutSessionId, $payload, $headers = null)
+        {
+            return $this->apicall('POST', self::API_VERSION . '/checkoutSessions/' . $checkoutSessionId . '/finalize', $payload , $headers);
+        }
+
+        // ----------------------------------- Merchant Onboarding & Account Management APIs -----------------------------------
+
+        public function registerAmazonPayAccount($payload, $headers = null)
+        {
+            return $this->apiCall('POST', self::API_VERSION . self::ACCOUNT_MANAGEMENT, $payload, $headers);
+        }
+
+        public function updateAmazonPayAccount($merchantAccountId, $payload, $headers = null)
+        {
+            return $this->apiCall('PATCH', self::API_VERSION . self::ACCOUNT_MANAGEMENT . '/' . $merchantAccountId, $payload, $headers);
+        }
+
+        public function deleteAmazonPayAccount($merchantAccountId, $headers = null)
+        {
+            return $this->apiCall('DELETE', self::API_VERSION . self::ACCOUNT_MANAGEMENT . '/' . $merchantAccountId, null, $headers);
+        }
+
+        // ----------------------------------- Account Management APIs -----------------------------------
+
+        public function createMerchantAccount($payload, $headers)
+        {
+            return $this->apiCall('POST', self::API_VERSION . self::ACCOUNT_MANAGEMENT, $payload, $headers);
+        }
+
+        public function updateMerchantAccount($merchantAccountId, $payload, $headers)
+        {
+            return $this->apiCall('PATCH', self::API_VERSION . self::ACCOUNT_MANAGEMENT . '/' . $merchantAccountId, $payload, $headers);
+        }
+
+        public function claimMerchantAccount($merchantAccountId, $payload, $headers = null)
+        {
+            return $this->apiCall('POST', self::API_VERSION . self::ACCOUNT_MANAGEMENT . '/' . $merchantAccountId . self::CLAIM, $payload, $headers);
+        }
+
+        // ----------------------------------- Store Management APIs -----------------------------------
+
+        public function createStore($merchantAccountId, $payload, $headers)
+        {
+            return $this->apiCall('POST', self::API_VERSION . self::ACCOUNT_MANAGEMENT . '/' . $merchantAccountId . self::STORES, $payload, $headers);
+        }
+
+        public function updateStore($merchantAccountId, $storeId, $payload, $headers)
+        {
+            return $this->apiCall('PATCH', self::API_VERSION . self::ACCOUNT_MANAGEMENT . '/' . $merchantAccountId . self::STORES . '/' . $storeId, $payload, $headers);
+        }
+
+        // ----------------------------------- Dispute APIs -----------------------------------
+
+        public function createDispute($payload, $headers) {
+            return $this->apiCall('POST', self::API_VERSION . self::DISPUTES, $payload, $headers);
+        }
+
+        public function getDispute($disputeId, $headers = null){
+            return $this->apiCall('GET', self::API_VERSION . self::DISPUTES . '/' . $disputeId, null, $headers);
+        }
+
+        public function updateDispute($disputeId, $payload, $headers = null) {
+            return $this->apiCall('PATCH', self::API_VERSION . self::DISPUTES . '/' . $disputeId, $payload, $headers);
+        }
+
+        public function contestDispute($disputeId, $payload, $headers = null) {
+            return $this->apiCall('POST', self::API_VERSION . self::DISPUTES . '/' . $disputeId . self::CONTEST, $payload, $headers);
+        }
+
+        // ----------------------------------- File APIs -----------------------------------
+        public function uploadFile($payload, $headers) {
+            return $this->apiCall('POST', self::API_VERSION . self::FILES, $payload, $headers);
+        }
     }

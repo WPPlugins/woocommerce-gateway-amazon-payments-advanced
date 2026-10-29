@@ -140,7 +140,6 @@ abstract class WC_Amazon_Payments_Advanced_API_Abstract {
 			'button_size'                     => 'small',
 			'button_color'                    => 'Gold',
 			'button_language'                 => '',
-			'hide_standard_checkout_button'   => 'no',
 			'debug'                           => 'no',
 			'hide_button_mode'                => 'no',
 			'amazon_keys_setup_and_validated' => '0',
@@ -148,6 +147,7 @@ abstract class WC_Amazon_Payments_Advanced_API_Abstract {
 			'mini_cart_button'                => 'no',
 			'product_button'                  => 'no',
 			'alexa_notifications_support'     => 'no',
+			'enable_subscriptions_poll'       => 'no',
 		);
 
 		$settings = apply_filters( 'woocommerce_amazon_pa_settings', array_merge( $default, $settings ) );
@@ -326,6 +326,15 @@ abstract class WC_Amazon_Payments_Advanced_API_Abstract {
 	}
 
 	/**
+	 * Should enable polling for subscriptions.
+	 *
+	 * @return bool
+	 */
+	public static function should_enable_subscriptions_poll() {
+		return 'yes' === self::get_settings( 'enable_subscriptions_poll' );
+	}
+
+	/**
 	 * Check if it is a new merchant (new install).
 	 *
 	 * @return bool
@@ -391,12 +400,37 @@ abstract class WC_Amazon_Payments_Advanced_API_Abstract {
 			);
 		}
 		// Use fallback value for the last name to avoid field required errors.
-		$last_name_fallback = '.';
-		$names              = explode( ' ', $name );
+		$last_name_fallback = '–';
+		$names              = preg_split( '/ |　/', $name );
 		return array(
 			'first_name' => array_shift( $names ),
 			'last_name'  => empty( $names ) ? $last_name_fallback : implode( ' ', $names ),
 		);
+	}
+
+	/**
+	 * Remove string from string letters.
+	 *
+	 * @param  string $string String to clean.
+	 * @return string
+	 */
+	protected static function remove_signs( $string ) {
+		$string = remove_accents( $string );
+
+		// Keep backward compatibility with old hook behavior.
+		$default_map = array(
+			'ß' => 'Ss',
+			'Æ' => 'A',
+			'æ' => 'a',
+			'Ø' => 'O',
+			'ø' => 'o',
+			'Þ' => 'B',
+			'þ' => 'b',
+		);
+
+		$map = apply_filters( 'woocommerce_amazon_pa_signs_to_remove', $default_map );
+
+		return strtr( $string, (array) $map );
 	}
 
 	/**
@@ -478,11 +512,13 @@ abstract class WC_Amazon_Payments_Advanced_API_Abstract {
 
 		}
 
-		$formatted['phone'] = isset( $address->Phone ) ? (string) $address->Phone : null;
+		// Prevent invalid characters in phone number.
+		$formatted['phone'] = isset( $address->Phone ) ? (string) filter_var($address->Phone, FILTER_DEFAULT, FILTER_FLAG_STRIP_LOW | FILTER_FLAG_STRIP_HIGH) : null;
+
 		$formatted['city'] = isset( $address->City ) ? (string) $address->City : null;
 		if ( ! empty( $address->CountryCode ) && in_array( $address->CountryCode, array( 'JP' ) ) ) {
 			if ( empty( $formatted['city'] ) ) {
-				$formatted['city'] = ''; // Force empty city
+				$formatted['city'] = '–'; // Force empty city
 			}
 		}
 		$formatted['postcode'] = isset( $address->PostalCode ) ? (string) $address->PostalCode : null;
@@ -494,15 +530,17 @@ abstract class WC_Amazon_Payments_Advanced_API_Abstract {
 			$valid_states = WC()->countries->get_states( $formatted['country'] );
 
 			if ( ! empty( $valid_states ) && is_array( $valid_states ) ) {
-				$valid_state_values = array_map( 'wc_strtoupper', array_flip( array_map( 'wc_strtoupper', $valid_states ) ) );
-				$uc_state       = wc_strtoupper( $formatted['state'] );
+				$valid_state_values = array_map( 'wc_strtoupper', array_flip( array_map( 'wc_strtoupper', array_map( array( __CLASS__, 'remove_signs' ), $valid_states ) ) ) );
+				$uc_state       = wc_strtoupper( self::remove_signs( $formatted['state'] ) );
+
+				$uc_state = WC_Gateway_Amazon_Payments_Advanced::maybe_get_jp_region_code( $uc_state );
 
 				if ( isset( $valid_state_values[ $uc_state ] ) ) {
 					// With this part we consider state value to be valid as well, convert it to the state key for the valid_states check below.
 					$uc_state = $valid_state_values[ $uc_state ];
 				}
 
-				if ( ! in_array( $uc_state, $valid_state_values, true ) ) {
+				if ( ! in_array( $uc_state, array_keys( $valid_states ), true ) ) {
 					$formatted['state'] = null;
 				} else {
 					$formatted['state'] = $uc_state;
@@ -519,7 +557,25 @@ abstract class WC_Amazon_Payments_Advanced_API_Abstract {
 		);
 
 		return $formatted;
+	}
 
+	/**
+	 * Format the charge amount, make sure that decimals with JPY is 0.
+	 *
+	 * @param array $charge_amount The charge amount.
+	 */
+	public static function format_charge_amount( $charge_amount ) {
+
+		if ( empty( $charge_amount['currencyCode'] ) || empty( $charge_amount['amount'] ) ) {
+			return $charge_amount;
+		}
+
+		switch ( $charge_amount['currencyCode'] ) {
+			case 'JPY':
+				$charge_amount['amount'] = WC_Amazon_Payments_Advanced::format_amount( $charge_amount['amount'], 0 );
+		}
+
+		return $charge_amount;
 	}
 
 	/**

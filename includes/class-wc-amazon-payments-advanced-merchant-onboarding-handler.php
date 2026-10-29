@@ -43,9 +43,8 @@ class WC_Amazon_Payments_Advanced_Merchant_Onboarding_Handler {
 	public function check_onboarding_request() {
 		wc_apa()->log( 'Received Onboarding Key Exchage request.' );
 
-		$headers              = $this->get_all_headers();
-		$registration_country = $this->get_country_origin_from_header( $headers );
-		$raw_post_data        = $this->get_raw_post_data();
+		$headers       = $this->get_all_headers();
+		$raw_post_data = $this->get_raw_post_data();
 		parse_str( $raw_post_data, $body );
 
 		try {
@@ -57,9 +56,9 @@ class WC_Amazon_Payments_Advanced_Merchant_Onboarding_Handler {
 			$payload = (object) filter_var_array(
 				$payload,
 				array(
-					'merchantId'  => FILTER_SANITIZE_STRING,
-					'storeId'     => FILTER_SANITIZE_STRING,
-					'publicKeyId' => FILTER_SANITIZE_STRING,
+					'merchantId'  => FILTER_SANITIZE_FULL_SPECIAL_CHARS,
+					'storeId'     => FILTER_SANITIZE_FULL_SPECIAL_CHARS,
+					'publicKeyId' => FILTER_SANITIZE_FULL_SPECIAL_CHARS,
 				),
 				true
 			);
@@ -72,6 +71,11 @@ class WC_Amazon_Payments_Advanced_Merchant_Onboarding_Handler {
 			$decrypted_key = $this->decrypt_encrypted_public_key_id( $public_key_id );
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 			$payload->publicKeyId = $decrypted_key;
+
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			if ( false === $payload->publicKeyId ) {
+				throw new Exception( esc_html__( 'Unable to import Amazon keys. There was an error decrypting the key.', 'woocommerce-gateway-amazon-payments-advanced' ) );
+			}
 
 			$this->save_payload( $payload );
 			header( 'Access-Control-Allow-Origin: ' . $this->get_origin_header( $headers ) );
@@ -187,28 +191,40 @@ class WC_Amazon_Payments_Advanced_Merchant_Onboarding_Handler {
 	 * @return mixed
 	 * @throws Exception On Errors.
 	 */
-	protected function generate_keys( $public = false ) {
+	protected function generate_keys( $public = false, $reset = false ) {
 
 		if ( ! function_exists( 'openssl_pkey_new' ) || ! function_exists( 'openssl_verify' ) ) {
 			throw new Exception( esc_html__( 'OpenSSL extension is not available in your server.', 'woocommerce-gateway-amazon-payments-advanced' ) );
 		}
-		$keys = openssl_pkey_new(
-			array(
-				'digest_alg'       => self::DIGEST_ALG,
-				'private_key_bits' => self::PRIVATE_KEY_BITS,
-				'private_key_type' => self::PRIVATE_KEY_TYPE,
-			)
-		);
-
-		$public_key = openssl_pkey_get_details( $keys );
-		openssl_pkey_export( $keys, $private_key );
 
 		$temps = $this->get_temp_private_keys();
 
-		$temps[] = $private_key;
-		update_option( self::KEYS_OPTION_TEMP_PRIVATE_KEYS, $temps );
+		if ( ! $reset && ! empty( $temps ) ) {
+			$private_key = end( $temps );
+		} else {
+			$keys = openssl_pkey_new(
+				array(
+					'digest_alg'       => self::DIGEST_ALG,
+					'private_key_bits' => self::PRIVATE_KEY_BITS,
+					'private_key_type' => self::PRIVATE_KEY_TYPE,
+				)
+			);
+			if ( false === $keys ) {
+				throw new Exception( esc_html__( 'Failed to generate OpenSSL key pair.', 'woocommerce-gateway-amazon-payments-advanced' ) );
+			}
 
-		return ( $public ) ? $public_key['key'] : $private_key;
+			openssl_pkey_export( $keys, $private_key );
+
+			$temps[] = $private_key;
+			update_option( self::KEYS_OPTION_TEMP_PRIVATE_KEYS, $temps, 'no' );
+		}
+
+		if ( ! $public ) {
+			return $private_key;
+		}
+
+		$details = openssl_pkey_get_details( openssl_pkey_get_private( $private_key ) );
+		return $details['key'];
 	}
 
 	/**
@@ -216,6 +232,7 @@ class WC_Amazon_Payments_Advanced_Merchant_Onboarding_Handler {
 	 */
 	public static function destroy_keys() {
 		delete_option( self::KEYS_OPTION_PRIVATE_KEY );
+		delete_option( self::KEYS_OPTION_TEMP_PRIVATE_KEYS );
 	}
 
 	/**
@@ -282,29 +299,12 @@ class WC_Amazon_Payments_Advanced_Merchant_Onboarding_Handler {
 		$private_key = get_option( self::KEYS_OPTION_PRIVATE_KEY, false );
 
 		if ( ( ! $private_key ) || $reset ) {
-			$private_key = $this->generate_keys( false );
+			$private_key = $this->generate_keys( false, $reset );
 		}
 
 		return $private_key;
 	}
 
-	/**
-	 * From Incoming Exchange message we need to know which country belong the registration.
-	 *
-	 * @param array $headers Headers received.
-	 *
-	 * @return string
-	 */
-	protected function get_country_origin_from_header( $headers ) {
-		switch ( $this->get_origin_header( $headers ) ) {
-			case 'https://payments.amazon.com':
-				return 'us';
-			case 'https://payments-eu.amazon.com':
-				return 'eu';
-			default:
-				return 'us';
-		}
-	}
 
 	/**
 	 * Check because getallheaders is only available for apache, we need a fallback in case of nginx or others,
@@ -344,7 +344,7 @@ class WC_Amazon_Payments_Advanced_Merchant_Onboarding_Handler {
 	public static function get_migration_status() {
 		$status      = get_option( 'amazon_api_version' );
 		$old_install = version_compare( get_option( 'woocommerce_amazon_payments_new_install' ), '2.0.0', '>=' );
-		return 'V2' === $status || $old_install ? true : false;
+		return 'V2' === $status || (bool) $old_install;
 	}
 
 	/**
@@ -352,6 +352,7 @@ class WC_Amazon_Payments_Advanced_Merchant_Onboarding_Handler {
 	 */
 	public static function update_migration_status() {
 		update_option( 'amazon_api_version', 'V2' );
+		delete_option( self::KEYS_OPTION_TEMP_PRIVATE_KEYS );
 	}
 
 	/**
@@ -360,5 +361,4 @@ class WC_Amazon_Payments_Advanced_Merchant_Onboarding_Handler {
 	public static function delete_migration_status() {
 		delete_option( 'amazon_api_version' );
 	}
-
 }

@@ -212,82 +212,6 @@ class WC_Amazon_Payments_Advanced_API extends WC_Amazon_Payments_Advanced_API_Ab
 	}
 
 	/**
-	 * Remove string from string letters.
-	 *
-	 * @param  string $string String to clean.
-	 * @return string
-	 */
-	private static function remove_signs( $string ) {
-		$marked_letters = array(
-			'Š' => 'S',
-			'š' => 's',
-			'Ž' => 'Z',
-			'ž' => 'z',
-			'À' => 'A',
-			'Á' => 'A',
-			'Â' => 'A',
-			'Ã' => 'A',
-			'Ä' => 'A',
-			'Å' => 'A',
-			'Æ' => 'A',
-			'Ç' => 'C',
-			'È' => 'E',
-			'É' => 'E',
-			'Ê' => 'E',
-			'Ë' => 'E',
-			'Ì' => 'I',
-			'Í' => 'I',
-			'Î' => 'I',
-			'Ï' => 'I',
-			'Ñ' => 'N',
-			'Ò' => 'O',
-			'Ó' => 'O',
-			'Ô' => 'O',
-			'Õ' => 'O',
-			'Ö' => 'O',
-			'Ø' => 'O',
-			'Ù' => 'U',
-			'Ú' => 'U',
-			'Û' => 'U',
-			'Ü' => 'U',
-			'Ý' => 'Y',
-			'Þ' => 'B',
-			'ß' => 'Ss',
-			'à' => 'a',
-			'á' => 'a',
-			'â' => 'a',
-			'ã' => 'a',
-			'ä' => 'a',
-			'å' => 'a',
-			'æ' => 'a',
-			'ç' => 'c',
-			'è' => 'e',
-			'é' => 'e',
-			'ê' => 'e',
-			'ë' => 'e',
-			'ì' => 'i',
-			'í' => 'i',
-			'î' => 'i',
-			'ï' => 'i',
-			'ð' => 'o',
-			'ñ' => 'n',
-			'ò' => 'o',
-			'ó' => 'o',
-			'ô' => 'o',
-			'õ' => 'o',
-			'ö' => 'o',
-			'ø' => 'o',
-			'ù' => 'u',
-			'ú' => 'u',
-			'û' => 'u',
-			'ý' => 'y',
-			'þ' => 'b',
-			'ÿ' => 'y',
-		);
-		return strtr( $string, apply_filters( 'woocommerce_amazon_pa_signs_to_remove', $marked_letters ) );
-	}
-
-	/**
 	 * Return shipping restrictions for checkout sessions
 	 *
 	 * @return bool|array
@@ -398,7 +322,13 @@ class WC_Amazon_Payments_Advanced_API extends WC_Amazon_Payments_Advanced_API_Ab
 			'storeId'            => $settings['store_id'],
 			'platformId'         => self::AMAZON_PAY_FOR_WOOCOMMERCE_SP_ID,
 			'webCheckoutDetails' => array(
-				'checkoutReviewReturnUrl' => add_query_arg( 'amazon_login', '1', $redirect_url ),
+				'checkoutReviewReturnUrl' => add_query_arg(
+					array(
+						'amazon_login' => '1',
+						'amazon_nonce' => self::get_login_nonce(),
+					),
+					$redirect_url
+				),
 				'checkoutResultReturnUrl' => add_query_arg( 'amazon_return', '1', $redirect_url ),
 			),
 		);
@@ -419,6 +349,25 @@ class WC_Amazon_Payments_Advanced_API extends WC_Amazon_Payments_Advanced_API_Ab
 
 		return $payload;
 
+	}
+
+	/**
+	 * Get the visitor's login nonce, creating it if missing.
+	 *
+	 * @return string
+	 */
+	public static function get_login_nonce() {
+		if ( ! isset( WC()->session ) ) {
+			return '';
+		}
+
+		$nonce = WC()->session->get( 'amazon_nonce' );
+		if ( empty( $nonce ) ) {
+			$nonce = wp_generate_password( 32, false );
+			WC()->session->set( 'amazon_nonce', $nonce );
+		}
+
+		return $nonce;
 	}
 
 	/**
@@ -472,16 +421,27 @@ class WC_Amazon_Payments_Advanced_API extends WC_Amazon_Payments_Advanced_API_Ab
 	 * @return array
 	 */
 	public static function get_create_checkout_session_config( $redirect_url = null ) {
+		static $config = array();
+
+		$cached_config = empty( $redirect_url ) ? $redirect_url : 'default';
+
+		if ( ! empty( $config[ $cached_config ] ) && ! is_wp_error( $config[ $cached_config ] ) ) {
+			return $config[ $cached_config ];
+		}
+
 		$settings = self::get_settings();
 		$client   = self::get_client();
 		$payload  = self::create_checkout_session_params( $redirect_url );
 
 		$signature = $client->generateButtonSignature( $payload );
-		return array(
+
+		$config[ $cached_config ] = array(
 			'publicKeyId' => $settings['public_key_id'],
 			'payloadJSON' => $payload,
 			'signature'   => $signature,
 		);
+
+		return $config[ $cached_config ];
 	}
 
 	/**
@@ -504,7 +464,7 @@ class WC_Amazon_Payments_Advanced_API extends WC_Amazon_Payments_Advanced_API_Ab
 	 * Get Checkout Session Data.
 	 *
 	 * @param  string $checkout_session_id Checkout Session Id.
-	 * @return object Checkout Session from the API
+	 * @return object|WP_Error Checkout Session from the API
 	 */
 	public static function get_checkout_session_data( $checkout_session_id ) {
 		$client = self::get_client();

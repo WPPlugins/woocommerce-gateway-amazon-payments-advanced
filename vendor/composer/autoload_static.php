@@ -4,46 +4,54 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit38833a7b4782ade4be511940b06e8dd0
+class ComposerStaticInitd708b125c84dd3d90888befce0666293
 {
     public static $files = array (
         'decc78cc4436b1292c6c0d151b19445c' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/bootstrap.php',
     );
 
     public static $prefixLengthsPsr4 = array (
-        'p' => 
+        'p' =>
         array (
             'phpseclib3\\' => 11,
         ),
-        'P' => 
+        'P' =>
         array (
             'ParagonIE\\ConstantTime\\' => 23,
         ),
-        'A' => 
+        'A' =>
         array (
             'Amazon\\Pay\\API\\' => 15,
         ),
     );
 
     public static $prefixDirsPsr4 = array (
-        'phpseclib3\\' => 
+        'phpseclib3\\' =>
         array (
             0 => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib',
         ),
-        'ParagonIE\\ConstantTime\\' => 
+        'ParagonIE\\ConstantTime\\' =>
         array (
             0 => __DIR__ . '/..' . '/paragonie/constant_time_encoding/src',
         ),
-        'Amazon\\Pay\\API\\' => 
+        'Amazon\\Pay\\API\\' =>
         array (
             0 => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API',
         ),
     );
 
     public static $classMap = array (
+        'Amazon\\Pay\\API\\AccountManagementClientInterface' => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API/AccountManagementClientInterface.php',
         'Amazon\\Pay\\API\\Client' => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API/Client.php',
         'Amazon\\Pay\\API\\ClientInterface' => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API/ClientInterface.php',
+        'Amazon\\Pay\\API\\Constants\\DisputeFilingReason' => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API/Constants/DisputeFilingReason.php',
+        'Amazon\\Pay\\API\\Constants\\DisputeReasonCode' => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API/Constants/DisputeReasonCode.php',
+        'Amazon\\Pay\\API\\Constants\\DisputeResolution' => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API/Constants/DisputeResolution.php',
+        'Amazon\\Pay\\API\\Constants\\DisputeState' => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API/Constants/DisputeState.php',
+        'Amazon\\Pay\\API\\Constants\\EvidenceType' => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API/Constants/EvidenceType.php',
+        'Amazon\\Pay\\API\\DisputeClientInterface' => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API/DisputeClientInterface.php',
         'Amazon\\Pay\\API\\HttpCurl' => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API/HttpCurl.php',
+        'Amazon\\Pay\\API\\MerchantOnboardingClientInterface' => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API/MerchantOnboardingClientInterface.php',
         'Amazon\\Pay\\API\\ReportingClientInterface' => __DIR__ . '/..' . '/amzn/amazon-pay-api-sdk-php/Amazon/Pay/API/ReportingClientInterface.php',
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
         'ParagonIE\\ConstantTime\\Base32' => __DIR__ . '/..' . '/paragonie/constant_time_encoding/src/Base32.php',
@@ -184,6 +192,7 @@ class ComposerStaticInit38833a7b4782ade4be511940b06e8dd0
         'phpseclib3\\Crypt\\EC\\Formats\\Keys\\XML' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Crypt/EC/Formats/Keys/XML.php',
         'phpseclib3\\Crypt\\EC\\Formats\\Keys\\libsodium' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Crypt/EC/Formats/Keys/libsodium.php',
         'phpseclib3\\Crypt\\EC\\Formats\\Signature\\ASN1' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Crypt/EC/Formats/Signature/ASN1.php',
+        'phpseclib3\\Crypt\\EC\\Formats\\Signature\\IEEE' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Crypt/EC/Formats/Signature/IEEE.php',
         'phpseclib3\\Crypt\\EC\\Formats\\Signature\\Raw' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Crypt/EC/Formats/Signature/Raw.php',
         'phpseclib3\\Crypt\\EC\\Formats\\Signature\\SSH2' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Crypt/EC/Formats/Signature/SSH2.php',
         'phpseclib3\\Crypt\\EC\\Parameters' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Crypt/EC/Parameters.php',
@@ -217,8 +226,10 @@ class ComposerStaticInit38833a7b4782ade4be511940b06e8dd0
         'phpseclib3\\Exception\\FileNotFoundException' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Exception/FileNotFoundException.php',
         'phpseclib3\\Exception\\InconsistentSetupException' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Exception/InconsistentSetupException.php',
         'phpseclib3\\Exception\\InsufficientSetupException' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Exception/InsufficientSetupException.php',
+        'phpseclib3\\Exception\\InvalidPacketLengthException' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Exception/InvalidPacketLengthException.php',
         'phpseclib3\\Exception\\NoKeyLoadedException' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Exception/NoKeyLoadedException.php',
         'phpseclib3\\Exception\\NoSupportedAlgorithmsException' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Exception/NoSupportedAlgorithmsException.php',
+        'phpseclib3\\Exception\\TimeoutException' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Exception/TimeoutException.php',
         'phpseclib3\\Exception\\UnableToConnectException' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Exception/UnableToConnectException.php',
         'phpseclib3\\Exception\\UnsupportedAlgorithmException' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Exception/UnsupportedAlgorithmException.php',
         'phpseclib3\\Exception\\UnsupportedCurveException' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Exception/UnsupportedCurveException.php',
@@ -383,6 +394,7 @@ class ComposerStaticInit38833a7b4782ade4be511940b06e8dd0
         'phpseclib3\\Math\\Common\\FiniteField\\Integer' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Math/Common/FiniteField/Integer.php',
         'phpseclib3\\Math\\PrimeField' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Math/PrimeField.php',
         'phpseclib3\\Math\\PrimeField\\Integer' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Math/PrimeField/Integer.php',
+        'phpseclib3\\Net\\SCP' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Net/SCP.php',
         'phpseclib3\\Net\\SFTP' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Net/SFTP.php',
         'phpseclib3\\Net\\SFTP\\Stream' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Net/SFTP/Stream.php',
         'phpseclib3\\Net\\SSH2' => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib/Net/SSH2.php',
@@ -394,9 +406,9 @@ class ComposerStaticInit38833a7b4782ade4be511940b06e8dd0
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit38833a7b4782ade4be511940b06e8dd0::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit38833a7b4782ade4be511940b06e8dd0::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit38833a7b4782ade4be511940b06e8dd0::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitd708b125c84dd3d90888befce0666293::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitd708b125c84dd3d90888befce0666293::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInitd708b125c84dd3d90888befce0666293::$classMap;
 
         }, null, ClassLoader::class);
     }

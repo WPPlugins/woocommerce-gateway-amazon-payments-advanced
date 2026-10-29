@@ -39,6 +39,21 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		'order_awaiting_payment',
 	);
 
+
+	/**
+	 * Cached object for the redirect host.
+	 *
+	 * @var string
+	 */
+	protected $redirect_host;
+
+	/**
+	 * Amazon buyer ID and verified customer ID.
+	 *
+	 * @var array|null
+	 */
+	protected $buyer_link;
+
 	/**
 	 * Constructor
 	 */
@@ -65,6 +80,9 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 
 		// Sets the payload's addressDetails property if checking out using Amazon "Classic" and there is a physical product.
 		add_filter( 'woocommerce_amazon_pa_update_checkout_session_payload', array( $this, 'update_address_details_for_classic' ), 10, 4 );
+
+		// Add cart action to each variation.
+		add_filter( 'woocommerce_available_variation', array( $this, 'add_variation_product_action' ), 10, 3 );
 	}
 
 	/**
@@ -97,6 +115,10 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		}
 
 		if ( ! WC_Amazon_Payments_Advanced_API::is_region_supports_shop_currency() ) {
+			return false;
+		}
+
+		if ( ! $this->possible_subscription_cart_supported() ) {
 			return false;
 		}
 
@@ -182,6 +204,8 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		// Checkout.
 		add_action( 'woocommerce_checkout_init', array( $this, 'checkout_init' ) );
 		add_filter( 'woocommerce_checkout_posted_data', array( $this, 'use_checkout_session_data' ) );
+		add_action( 'woocommerce_checkout_create_order', array( $this, 'store_buyer_link' ) );
+		add_action( 'woocommerce_payment_complete', array( $this, 'maybe_link_buyer_after_payment' ) );
 		add_filter( 'woocommerce_checkout_get_value', array( $this, 'use_checkout_session_data_single' ), 10, 2 );
 		add_action( 'woocommerce_after_checkout_form', array( $this, 'classic_integration_button' ) );
 		add_action( 'woocommerce_after_checkout_validation', array( $this, 'classic_validation' ), 10, 2 );
@@ -195,18 +219,21 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			add_action( 'woocommerce_before_cart_totals', array( $this, 'update_js' ) );
 		}
 
+		// Change Payment Method.
+		add_action( 'woocommerce_subscriptions_change_payment_after_submit', array( $this, 'classic_integration_button' ) );
+
 		// Cart.
-		add_action( 'woocommerce_proceed_to_checkout', array( $this, 'display_amazon_pay_button_separator_html' ), 20 );
-		add_action( 'woocommerce_proceed_to_checkout', array( $this, 'checkout_button' ), 25 );
+		add_action( 'woocommerce_proceed_to_checkout', array( $this, 'maybe_render_button_and_separator' ), 25 );
 		if ( $this->doing_ajax() ) {
 			add_action( 'woocommerce_review_order_before_order_total', array( $this, 'update_js' ) );
 		}
 
 		// Maybe Hide Cart Buttons.
-		add_action( 'wp_footer', array( $this, 'maybe_hide_standard_checkout_button' ) );
 		add_action( 'wp_footer', array( $this, 'maybe_hide_amazon_buttons' ) );
 
 		add_filter( 'woocommerce_amazon_pa_checkout_session_key', array( $this, 'maybe_change_session_key' ) );
+
+		add_filter( 'allowed_redirect_hosts', array( $this, 'allow_amazon_redirect' ) );
 	}
 
 	/**
@@ -245,7 +272,6 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		}
 
 		$this->enqueue_scripts();
-
 	}
 
 	/**
@@ -265,7 +291,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 
 		return array_merge(
 			array(
-				'ajax_url'                       => admin_url( 'admin-ajax.php' ),
+				'ajax_url'                       => add_query_arg( $this->get_ajax_url_args(), admin_url( 'admin-ajax.php' ) ),
 				'create_checkout_session_config' => $checkout_session_config,
 				'create_checkout_session_hash'   => wp_hash( $checkout_session_config['payloadJSON'] . self::get_estimated_order_amount() ),
 				'button_color'                   => $this->settings['button_color'],
@@ -278,6 +304,10 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 				'button_language'                => $this->settings['button_language'],
 				'ledger_currency'                => $this->get_ledger_currency(),
 				'estimated_order_amount'         => self::get_estimated_order_amount(),
+				'overriden_fields_per_country'   => WC_Amazon_Payments_Advanced_Utils::get_non_required_fields_per_country(),
+				'phone_required'                 => $this->phone_number_is_required(),
+				'phone_required_base'            => $this->phone_number_is_required_base(),
+				'i18n_optional'                  => esc_html__( 'optional', 'woocommerce-gateway-amazon-payments-advanced' ),
 			),
 			$params
 		);
@@ -472,12 +502,20 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		$data     = $checkout->get_posted_data();
 
 		if ( $customer_id && ! empty( $data['amazon_link'] ) ) {
+			$user = get_user_by( 'id', $customer_id );
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$password = isset( $_POST['amazon_link_password'] ) ? wp_unslash( $_POST['amazon_link_password'] ) : '';
+
+			if ( ! $user || ! wp_check_password( $password, $user->user_pass, $user->ID ) ) {
+				throw new Exception( __( 'Enter your account password to link your Amazon Pay account, or uncheck the option to continue without linking.', 'woocommerce-gateway-amazon-payments-advanced' ) );
+			}
+
 			$checkout_session = $this->get_checkout_session();
 			$buyer_id         = $checkout_session->buyer->buyerId;
 
 			$buyer_user_id = $this->get_customer_id_from_buyer( $buyer_id );
 			if ( ! $buyer_user_id ) {
-				$this->set_customer_id_for_buyer( $buyer_id, $customer_id );
+				$this->buyer_link = array( $buyer_id, $customer_id );
 			}
 		}
 
@@ -513,7 +551,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 
 				$customer_id = $user_id;
 
-				$this->set_customer_id_for_buyer( $buyer_id, $customer_id );
+				$this->buyer_link = array( $buyer_id, $customer_id );
 			}
 
 			if ( ! $customer_id ) {
@@ -534,7 +572,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 					throw new Exception( $customer_id->get_error_message() );
 				}
 
-				$this->set_customer_id_for_buyer( $buyer_id, $customer_id );
+				$this->buyer_link = array( $buyer_id, $customer_id );
 			}
 
 			wc_set_customer_auth_cookie( $customer_id );
@@ -547,6 +585,38 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		}
 
 		return $customer_id;
+	}
+
+	/**
+	 * Store the Amazon buyer link on the order being created.
+	 *
+	 * @param WC_Order $order Order being created.
+	 */
+	public function store_buyer_link( $order ) {
+		if ( ! empty( $this->buyer_link ) ) {
+			$order->update_meta_data( 'amazon_buyer_link', $this->buyer_link );
+		}
+	}
+
+	/**
+	 * Persist buyer link after payment.
+	 *
+	 * @param int $order_id Order ID.
+	 */
+	public function maybe_link_buyer_after_payment( $order_id ) {
+		$order = wc_get_order( $order_id );
+		$link  = $order ? $order->get_meta( 'amazon_buyer_link' ) : null;
+		if ( ! is_array( $link ) ) {
+			return;
+		}
+
+		$order->delete_meta_data( 'amazon_buyer_link' );
+		$order->save();
+
+		list( $buyer_id, $customer_id ) = $link;
+		if ( ! $this->get_customer_id_from_buyer( $buyer_id ) ) {
+			$this->set_customer_id_for_buyer( $buyer_id, $customer_id );
+		}
 	}
 
 	/**
@@ -608,7 +678,9 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	 * @return void
 	 */
 	public function maybe_separator_and_checkout_button() {
-		if ( $this->is_available() && $this->possible_subscription_cart_supported() && $this->is_mini_cart_button_enabled() && WC()->cart->get_cart_contents_count() > 0 ) {
+		$cart_contains_sub = class_exists( 'WC_Subscriptions_Cart' ) ? WC_Subscriptions_Cart::cart_contains_subscription() : false;
+
+		if ( $this->is_available() && $this->possible_subscription_cart_supported() && $this->is_mini_cart_button_enabled() && ! $this->is_hide_button_mode_enabled() && WC()->cart->get_cart_contents_count() > 0 && ( $cart_contains_sub || WC()->cart->needs_payment() ) ) {
 			?>
 			<div class="woocommerce-mini-cart__buttons buttons">
 				<?php
@@ -619,6 +691,20 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			</div>
 			<?php
 		}
+	}
+
+	/**
+	 * Maybe render separator and Amazon Pay button.
+	 *
+	 * @return void
+	 */
+	public function maybe_render_button_and_separator() {
+		if ( ! WC()->cart->needs_payment() ) {
+			return;
+		}
+
+		$this->display_amazon_pay_button_separator_html();
+		$this->checkout_button();
 	}
 
 	/**
@@ -644,23 +730,37 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	 * Checkout Message
 	 */
 	public function checkout_message() {
-		$class = array( 'wc-amazon-checkout-message' );
-		if ( $this->is_available() ) {
+		$populated = $this->has_checkout_message();
+		$class     = array( 'wc-amazon-checkout-message' );
+		if ( $populated ) {
 			$class[] = 'wc-amazon-payments-advanced-populated';
 		}
 		$class = implode( ' ', $class );
-		echo '<div class="' . esc_attr( $class ) . '">';
-
-		if ( $this->is_available() ) {
+		?>
+		<div class="<?php echo esc_attr( $class ); ?>" >
+		<?php
+		if ( $populated ) {
 			if ( ! $this->is_logged_in() ) {
-				echo '<div class="woocommerce-info info wc-amazon-payments-advanced-info">' . $this->checkout_button( false ) . ' ' . apply_filters( 'woocommerce_amazon_pa_checkout_message', __( 'Have an Amazon account?', 'woocommerce-gateway-amazon-payments-advanced' ) ) . '</div>';
+				?>
+				<div class="woocommerce-info info wc-amazon-payments-advanced-info"><?php echo wp_kses_post( $this->checkout_button( false ) . ' ' . apply_filters( 'woocommerce_amazon_pa_checkout_message', __( 'Have an Amazon account?', 'woocommerce-gateway-amazon-payments-advanced' ) ) ); ?></div>
+				<?php
 			} else {
 				$this->logout_checkout_message();
 			}
 		}
 
-		echo '</div>';
+		?>
+		</div>
+		<?php
+	}
 
+	/**
+	 * Whether the checkout message has a button or logout notice to show.
+	 *
+	 * @return bool
+	 */
+	protected function has_checkout_message() {
+		return $this->is_available() && ( $this->is_logged_in() || is_checkout_pay_page() || WC()->cart->needs_payment() );
 	}
 
 	/**
@@ -669,7 +769,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	public function logout_checkout_message() {
 		$logout_url      = $this->get_amazon_logout_url();
 		$logout_msg_html = '<div class="woocommerce-info info">' . apply_filters( 'woocommerce_amazon_pa_checkout_logout_message', __( 'You\'re logged in with your Amazon Account.', 'woocommerce-gateway-amazon-payments-advanced' ) ) . ' <a href="' . esc_url( $logout_url ) . '" id="amazon-logout">' . __( 'Log out &raquo;', 'woocommerce-gateway-amazon-payments-advanced' ) . '</a></div>';
-		echo apply_filters( 'woocommerce_amazon_payments_logout_checkout_message_html', $logout_msg_html );
+		echo wp_kses_post( apply_filters( 'woocommerce_amazon_payments_logout_checkout_message_html', $logout_msg_html ) );
 	}
 
 	/**
@@ -726,10 +826,39 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	}
 
 	/**
+	 * Validate nonce returned by Amazon.
+	 *
+	 * @param string $checkout_session_id Checkout session ID returned by Amazon.
+	 *
+	 * @return bool
+	 */
+	protected function is_valid_login_return( $checkout_session_id ) {
+		$expected = (string) WC()->session->get( 'amazon_nonce' );
+		$session  = $this->get_checkout_session( true, $checkout_session_id );
+		$query    = wp_parse_args( (string) wp_parse_url( $session->webCheckoutDetails->checkoutReviewReturnUrl ?? '', PHP_URL_QUERY ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+
+		return '' !== $expected && hash_equals( $expected, (string) ( $query['amazon_nonce'] ?? '' ) );
+	}
+
+	/**
+	 * Validate the classic return's checkout session was created for the order.
+	 *
+	 * @param WC_Order $order            Order being paid.
+	 * @param mixed    $checkout_session Checkout session returned by Amazon.
+	 *
+	 * @return bool
+	 */
+	protected function is_valid_classic_return( $order, $checkout_session ) {
+		$query = wp_parse_args( (string) wp_parse_url( $checkout_session->webCheckoutDetails->checkoutResultReturnUrl ?? '', PHP_URL_QUERY ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+
+		return hash_equals( $order->get_order_key(), (string) ( $query['key'] ?? '' ) );
+	}
+
+	/**
 	 * Handle the Amazon Payments actions (login, logout, return)
 	 */
 	public function maybe_handle_apa_action() {
-
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
 		if ( empty( $_GET['amazon_payments_advanced'] ) ) {
 			return;
 		}
@@ -740,7 +869,8 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 
 		if ( ! empty( $_GET['amazon_return_classic'] ) && ! empty( $_GET['amazonCheckoutSessionId'] ) ) {
 			$redirect_url = remove_query_arg( array( 'amazon_return_classic', 'amazonCheckoutSessionId' ), $redirect_url );
-			$this->handle_return( $_GET['amazonCheckoutSessionId'] );
+
+			$this->handle_return( sanitize_text_field( $_GET['amazonCheckoutSessionId'] ) );
 			// If we didn't redirect and quit yet, lets force redirect to checkout.
 			wp_safe_redirect( $redirect_url );
 			exit;
@@ -758,21 +888,27 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		}
 
 		if ( isset( $_GET['amazon_login'] ) && isset( $_GET['amazonCheckoutSessionId'] ) ) {
-			$redirect_url = remove_query_arg( array( 'amazon_login', 'amazonCheckoutSessionId' ), $redirect_url );
-			$session_key  = $this->get_checkout_session_key();
-			WC()->session->set( $session_key, $_GET['amazonCheckoutSessionId'] );
+			$redirect_url = remove_query_arg( array( 'amazon_login', 'amazon_nonce', 'amazonCheckoutSessionId' ), $redirect_url );
+			if ( ! $this->is_valid_login_return( sanitize_text_field( wp_unslash( $_GET['amazonCheckoutSessionId'] ) ) ) ) {
+				wc_add_notice( __( 'There was an error after returning from Amazon. Please try again.', 'woocommerce-gateway-amazon-payments-advanced' ), 'error' );
+				wp_safe_redirect( $redirect_url );
+				exit;
+			}
+			$session_key = $this->get_checkout_session_key();
+			WC()->session->set( $session_key, sanitize_text_field( $_GET['amazonCheckoutSessionId'] ) );
 			$this->unset_force_refresh();
 			WC()->session->save_data();
 
 			if ( ! is_user_logged_in() ) {
 				$checkout_session = $this->get_checkout_session();
-				$buyer_id         = $checkout_session->buyer->buyerId;
-				$buyer_email      = $checkout_session->buyer->email;
+				if ( ! is_wp_error( $checkout_session ) && isset( $checkout_session->buyer ) && ! empty( $checkout_session->buyer->buyerId ) ) {
+					$buyer_id = $checkout_session->buyer->buyerId;
 
-				$buyer_user_id = $this->get_customer_id_from_buyer( $buyer_id );
+					$buyer_user_id = $this->get_customer_id_from_buyer( $buyer_id );
 
-				if ( ! empty( $buyer_user_id ) ) {
-					wc_set_customer_auth_cookie( $buyer_user_id );
+					if ( ! empty( $buyer_user_id ) ) {
+						wc_set_customer_auth_cookie( $buyer_user_id );
+					}
 				}
 			}
 
@@ -787,13 +923,12 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 				wp_safe_redirect( $redirect_url );
 				exit;
 			}
-
+			// phpcs:enable WordPress.Security.NonceVerification.Recommended
 			$this->handle_return();
 			// If we didn't redirect and quit yet, lets force redirect to checkout.
 			wp_safe_redirect( $redirect_url );
 			exit;
 		}
-
 	}
 
 	/**
@@ -811,7 +946,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	 *
 	 * @param  mixed       $force Wether to force read from amazon, or use the cached data if available.
 	 * @param  null|string $checkout_session_id The checkout session id if it exists.
-	 * @return object the Checkout Session Object from Amazon API
+	 * @return object|WP_Error the Checkout Session Object from Amazon API
 	 */
 	public function get_checkout_session( $force = false, $checkout_session_id = null ) {
 		if ( ! $force && null !== $this->checkout_session ) {
@@ -851,60 +986,52 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 
 		// The following fields cannot be optional for WC compatibility reasons.
 		$required_fields = array( 'billing_first_name', 'billing_last_name', 'billing_email' );
+
 		// If the order does not require shipping, these fields can be optional.
-		$optional_fields = array(
-			'billing_company',
-			'billing_country',
-			'billing_address_1',
-			'billing_address_2',
-			'billing_city',
-			'billing_state',
-			'billing_postcode',
-			'billing_phone',
-		);
-		$all_fields      = array_merge( $required_fields, $optional_fields );
+		$optional_fields = WC_Amazon_Payments_Advanced_Utils::get_optional_fields();
+
 		$checkout_fields = version_compare( WC_VERSION, '3.0', '>=' )
 			? $checkout->get_checkout_fields()
 			: $checkout->checkout_fields;
 
-		$session_wc_format = $this->get_woocommerce_data();
-
-		$missing  = array();
-		$present  = array();
-		$optional = array();
-		foreach ( $all_fields as $key ) {
-			if ( ! empty( $checkout_fields['billing'][ $key ]['required'] ) ) {
-				if ( ! isset( $session_wc_format[ $key ] ) ) {
-					$missing[] = $key;
-				} else {
-					$present[] = $key;
-				}
-			} else {
-				$optional[] = $key;
-			}
-		}
-
-		if ( ! empty( $present ) ) {
-			$this->add_hidden_class_to_fields( $checkout_fields['billing'], array_merge( $present, $optional ) );
-		}
-
-		$field_list = array(
-			'shipping_first_name',
-			'shipping_last_name',
-			'shipping_company',
-			'shipping_country',
-			'shipping_address_1',
-			'shipping_address_2',
-			'shipping_city',
-			'shipping_state',
-			'shipping_postcode',
+		$this->maybe_add_hidden_class_to_fields(
+			$checkout_fields,
+			array_merge( $required_fields, ! empty( $optional_fields['billing'] ) ? $optional_fields['billing'] : array() )
 		);
 
+		$this->maybe_add_hidden_class_to_fields(
+			$checkout_fields,
+			array_merge( $required_fields, ! empty( $optional_fields['shipping'] ) ? $optional_fields['shipping'] : array() ),
+			'shipping'
+		);
+
+		$checkout->checkout_fields = $checkout_fields;
+	}
+
+	/**
+	 * Maybe add hidden class to checkout fields.
+	 *
+	 * @param array  $checkout_fields Reference to checkout fields.
+	 * @param array  $fields_list     List of fields to be hidden.
+	 * @param string $address_type    Address type (billing or shipping).
+	 */
+	protected function maybe_add_hidden_class_to_fields( &$checkout_fields, $fields_list, $address_type = 'billing' ) {
+
+		static $session_wc_format = null;
+
+		if ( null === $session_wc_format ) {
+			$session_wc_format = $this->get_woocommerce_data();
+		}
+
+		if ( ! isset( $checkout_fields[ $address_type ] ) ) {
+			return;
+		}
+
 		$missing  = array();
 		$present  = array();
 		$optional = array();
-		foreach ( $field_list as $key ) {
-			if ( ! empty( $checkout_fields['shipping'][ $key ]['required'] ) ) {
+		foreach ( $fields_list as $key ) {
+			if ( ! empty( $checkout_fields[ $address_type ][ $key ]['required'] ) ) {
 				if ( ! isset( $session_wc_format[ $key ] ) ) {
 					$missing[] = $key;
 				} else {
@@ -916,10 +1043,8 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		}
 
 		if ( ! empty( $present ) ) {
-			$this->add_hidden_class_to_fields( $checkout_fields['shipping'], array_merge( $present, $optional ) );
+			$this->add_hidden_class_to_fields( $checkout_fields[ $address_type ], array_merge( $present, $optional ) );
 		}
-
-		$checkout->checkout_fields = $checkout_fields;
 	}
 
 	/**
@@ -1014,14 +1139,14 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		?>
 		<div id="payment_method_widget">
 			<?php
-			$change_label = esc_html__( 'Change', 'woocommerce-gateway-amazon-payments-advanced' );
+			$change_label = __( 'Change', 'woocommerce-gateway-amazon-payments-advanced' );
 			if ( ! $this->has_payment_preferences( $checkout_session ) ) {
-				$change_label = esc_html__( 'Select', 'woocommerce-gateway-amazon-payments-advanced' );
+				$change_label = __( 'Select', 'woocommerce-gateway-amazon-payments-advanced' );
 			}
 
 			?>
 			<h3>
-				<a href="#" class="wc-apa-widget-change" id="payment_method_widget_change"><?php echo $change_label; ?></a>
+				<a href="#" class="wc-apa-widget-change" id="payment_method_widget_change"><?php echo esc_html( $change_label ); ?></a>
 				<?php esc_html_e( 'Payment Method', 'woocommerce-gateway-amazon-payments-advanced' ); ?>
 			</h3>
 			<div class="payment_method_display">
@@ -1036,10 +1161,12 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	 * session object.
 	 *
 	 * @param  object $checkout_session The active checkout session.
+	 * @param  bool   $allow_null       Whether to bypass creating a new session if it's not available.
+	 *
 	 * @return boolean
 	 */
-	public function has_payment_preferences( $checkout_session = null ) {
-		if ( null === $checkout_session ) {
+	public function has_payment_preferences( $checkout_session = null, $allow_null = false ) {
+		if ( ! $allow_null && null === $checkout_session ) {
 			$checkout_session = $this->get_checkout_session();
 		}
 
@@ -1054,10 +1181,11 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	 * Returns the selected payment method from Amazon.
 	 *
 	 * @param object $checkout_session The active checkout session.
+	 * @param bool   $allow_null       Whether to bypass creating a new session if it's not available.
 	 * @return string
 	 */
-	public function get_selected_payment_label( $checkout_session = null ) {
-		if ( null === $checkout_session ) {
+	public function get_selected_payment_label( $checkout_session = null, $allow_null = false ) {
+		if ( ! $allow_null && null === $checkout_session ) {
 			$checkout_session = $this->get_checkout_session();
 		}
 
@@ -1099,7 +1227,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 					<?php esc_html_e( 'Billing Address', 'woocommerce-gateway-amazon-payments-advanced' ); ?>
 				</h3>
 				<div class="billing_address_display">
-					<?php echo WC()->countries->get_formatted_address( WC_Amazon_Payments_Advanced_API::format_address( $checkout_session->billingAddress ) ); // phpcs:ignore WordPress.NamingConventions ?>
+					<?php echo wp_kses_post( WC()->countries->get_formatted_address( WC_Amazon_Payments_Advanced_API::format_address( $checkout_session->billingAddress ) ) ); // phpcs:ignore WordPress.NamingConventions ?>
 				</div>
 			</div>
 			<?php
@@ -1125,7 +1253,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 					<?php esc_html_e( 'Shipping Address', 'woocommerce-gateway-amazon-payments-advanced' ); ?>
 				</h3>
 				<div class="shipping_address_display">
-					<?php echo WC()->countries->get_formatted_address( WC_Amazon_Payments_Advanced_API::format_address( $checkout_session->shippingAddress ) ); // phpcs:ignore WordPress.NamingConventions ?>
+					<?php echo wp_kses_post( WC()->countries->get_formatted_address( WC_Amazon_Payments_Advanced_API::format_address( $checkout_session->shippingAddress ) ) ); // phpcs:ignore WordPress.NamingConventions ?>
 				</div>
 			</div>
 			<?php
@@ -1181,9 +1309,6 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 								<?php
 								$key   = 'amazon_link';
 								$value = $checkout->get_value( $key );
-								if ( empty( $value ) ) {
-									$value = '1';
-								}
 								woocommerce_form_field(
 									$key,
 									array(
@@ -1193,7 +1318,17 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 									$value
 								);
 								?>
-								<p><?php _e( 'By checking this box, every time you will log in with the same Amazon account, you will also be logged in with your existing shop account.', 'woocommerce-gateway-amazon-payments-advanced' ); ?></p>
+								<p><?php esc_html_e( 'By checking this box, every time you will log in with the same Amazon account, you will also be logged in with your existing shop account.', 'woocommerce-gateway-amazon-payments-advanced' ); ?></p>
+								<?php
+								woocommerce_form_field(
+									'amazon_link_password',
+									array(
+										'type'        => 'password',
+										'label'       => __( 'Password', 'woocommerce' ), // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+										'description' => __( 'Enter your account password to confirm the link.', 'woocommerce-gateway-amazon-payments-advanced' ),
+									)
+								);
+								?>
 								<div class="clear"></div>
 							</div>
 						</div>
@@ -1227,12 +1362,11 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			$wc_billing_address = array();
 			if ( ! empty( $checkout_session->billingAddress ) ) { // phpcs:ignore WordPress.NamingConventions
 				$wc_billing_address = WC_Amazon_Payments_Advanced_API::format_address( $checkout_session->billingAddress ); // phpcs:ignore WordPress.NamingConventions
-			} else {
-				if ( ! empty( $checkout_session->shippingAddress ) ) { // phpcs:ignore WordPress.NamingConventions
+			} elseif ( ! empty( $checkout_session->shippingAddress ) ) {
+				// phpcs:ignore WordPress.NamingConventions
 					$wc_billing_address = WC_Amazon_Payments_Advanced_API::format_address( $checkout_session->shippingAddress ); // phpcs:ignore WordPress.NamingConventions
-				} else {
-					$wc_billing_address = WC_Amazon_Payments_Advanced_API::format_name( $checkout_session->buyer->name );
-				}
+			} else {
+				$wc_billing_address = WC_Amazon_Payments_Advanced_API::format_name( $checkout_session->buyer->name );
 			}
 			if ( ! empty( $checkout_session->buyer->email ) ) {
 				$wc_billing_address['email'] = $checkout_session->buyer->email;
@@ -1269,9 +1403,9 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		$formatted_session_data = $this->get_woocommerce_data();
 
 		$data = array_merge( $data, array_intersect_key( $formatted_session_data, $data ) ); // only set data that exists in data.
-
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
 		if ( isset( $_REQUEST['amazon_link'] ) ) {
-			$data['amazon_link'] = $_REQUEST['amazon_link'];
+			$data['amazon_link'] = esc_url_raw( $_REQUEST['amazon_link'] );
 		}
 
 		return $data;
@@ -1307,7 +1441,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		switch ( $input ) {
 			case 'amazon_link':
 				if ( isset( $_REQUEST[ $input ] ) ) {
-					return $_REQUEST[ $input ];
+					return sanitize_text_field( $_REQUEST[ $input ] );
 				}
 				break;
 			default:
@@ -1422,16 +1556,19 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 				$can_do_async = true;
 			}
 
+			$charge_amount = array(
+				'amount'       => $order_total,
+				'currencyCode' => $currency,
+			);
+
 			$payload['paymentDetails'] = array_merge(
 				isset( $payload['paymentDetails'] ) && is_array( $payload['paymentDetails'] ) ? $payload['paymentDetails'] : array(),
 				array(
 					'paymentIntent'                 => $payment_intent,
 					'canHandlePendingAuthorization' => $can_do_async,
+					// phpcs:ignore
 					// "softDescriptor" => "Descriptor", // TODO: Implement setting, if empty, don't set this. ONLY FOR AuthorizeWithCapture
-					'chargeAmount'                  => array(
-						'amount'       => $order_total,
-						'currencyCode' => $currency,
-					),
+					'chargeAmount'                  => WC_Amazon_Payments_Advanced_API::format_charge_amount( $charge_amount ),
 				)
 			);
 
@@ -1461,15 +1598,22 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 				$redirect = $response->webCheckoutDetails->amazonPayRedirectUrl; // phpcs:ignore WordPress.NamingConventions
 			} else {
 				$create_checkout_config = $this->get_create_checkout_classic_session_config( $payload );
-				$order->update_status( 'pending', __( 'Awaiting payment.', 'woocommerce-gateway-amazon-payments-advanced' ) );
 				wc_apa()->log( "Creating checkout config for order #{$order_id}.", $create_checkout_config );
-				$redirect = '#amazon-pay-classic-id-that-should-not-exist';
+
+				if ( ! empty( wc_apa()->get_subscriptions() ) && wc_apa()->get_subscriptions()->is_subs_change_payment() ) {
+					$redirect = ! empty( $payload['webCheckoutDetails']['checkoutResultReturnUrl'] ) ? $payload['webCheckoutDetails']['checkoutResultReturnUrl'] : $order->get_change_payment_method_url();
+				} else {
+					$order->update_status( 'pending', __( 'Awaiting payment.', 'woocommerce-gateway-amazon-payments-advanced' ) );
+					$redirect = '#';
+				}
 			}
+
+			$this->redirect_host = wp_parse_url( $redirect, PHP_URL_HOST );
 
 			$order->save();
 
 			// Return thank you page redirect.
-			return array_merge(
+			$result = array_merge(
 				array(
 					'result'   => 'success',
 					'redirect' => $redirect,
@@ -1480,6 +1624,11 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 				) : array() )
 			);
 
+			if ( $doing_classic_payment && ! empty( wc_apa()->get_subscriptions() ) && wc_apa()->get_subscriptions()->is_subs_change_payment() ) {
+				wp_send_json_success( $result );
+			}
+
+			return $result;
 		} catch ( Exception $e ) {
 			wc_add_notice( __( 'Error:', 'woocommerce-gateway-amazon-payments-advanced' ) . ' ' . $e->getMessage(), 'error' );
 		}
@@ -1519,12 +1668,17 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	public function handle_return( $checkout_session_id = '' ) {
 
 		/* If checkout_session_id has been supplied, the classic payment method is being used. */
+		$is_classic_return   = ! empty( $checkout_session_id );
 		$checkout_session_id = $checkout_session_id ? $checkout_session_id : $this->get_checkout_session_id();
 
-		$order_id = isset( WC()->session->order_awaiting_payment ) ? absint( WC()->session->order_awaiting_payment ) : 0;
+		$order_id  = isset( WC()->session->order_awaiting_payment ) ? absint( WC()->session->order_awaiting_payment ) : 0;
+		$order_key = null;
 		if ( is_wc_endpoint_url( 'order-pay' ) ) {
-			$order_id = absint( get_query_var( 'order-pay' ) );
+			$order_id  = absint( get_query_var( 'order-pay' ) );
+			$order_key = isset( $_GET['key'] ) ? sanitize_text_field( wp_unslash( $_GET['key'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		}
+
+		$checkout_session = null;
 
 		/* Fallback in case WC()->session->order_awaiting_payment was unset by 3rd party. */
 		if ( empty( $order_id ) ) {
@@ -1546,22 +1700,66 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 
 		$order = wc_get_order( $order_id );
 
+		if ( ! is_a( $order, WC_Order::class ) ) {
+			wc_apa()->log( "Error: Order with ID {$order_id} could not be loaded. Checkout Session ID: {$checkout_session_id}." );
+			wc_add_notice( __( 'There was an error while processing your payment. Please try again. If the error persist, please contact us about your order.', 'woocommerce-gateway-amazon-payments-advanced' ), 'error' );
+			return;
+		}
+
+		if ( null !== $order_key && ( ! hash_equals( $order->get_order_key(), $order_key ) || ! current_user_can( 'pay_for_order', $order->get_id() ) ) ) {
+			wc_apa()->log( "Error: Order #{$order_id} return could not be verified. Checkout Session ID: {$checkout_session_id}." );
+			wc_add_notice( __( 'There was an error while processing your payment. Please try again. If the error persist, please contact us about your order.', 'woocommerce-gateway-amazon-payments-advanced' ), 'error' );
+			return;
+		}
+
+		if ( ! $order->needs_payment() ) {
+			wc_apa()->log( sprintf( 'Order #%d does not need payment. Skipping checkout session completion for %s.', $order_id, $checkout_session_id ) );
+			wp_safe_redirect( wc_apa()->get_gateway()->get_return_url( $order ) );
+			exit;
+		}
+
+		if ( $is_classic_return ) {
+			$checkout_session = $this->get_checkout_session( true, $checkout_session_id );
+			if ( ! $this->is_valid_classic_return( $order, $checkout_session ) ) {
+				wc_apa()->log( "Error: Checkout session does not belong to order #{$order_id}. Checkout Session ID: {$checkout_session_id}." );
+				wc_add_notice( __( 'There was an error while processing your payment. Please try again. If the error persist, please contact us about your order.', 'woocommerce-gateway-amazon-payments-advanced' ), 'error' );
+				return;
+			}
+		}
+
 		$order_total = WC_Amazon_Payments_Advanced::format_amount( $order->get_total() );
 		$currency    = wc_apa_get_order_prop( $order, 'order_currency' );
 
+		$order_address_updated = $this->maybe_update_order_addresses( $order, $checkout_session, $checkout_session_id );
+		if ( false === $order_address_updated ) {
+			wc_apa()->log( "Error: Order address mismatch and could not be updated. Checkout Session ID: {$checkout_session_id}." );
+			wc_add_notice( __( 'There was an error while processing your payment. Please try again. If the error persist, please contact us about your order.', 'woocommerce-gateway-amazon-payments-advanced' ), 'error' );
+			return;
+		} elseif ( is_wp_error( $order_address_updated ) ) {
+			wc_apa()->log( 'Error: ' . $order_address_updated->get_error_message() . " Checkout Session ID: {$checkout_session_id}." );
+			wc_add_notice( $order_address_updated->get_error_message(), 'error' );
+			return;
+		}
+
 		wc_apa()->log( "Completing checkout session data for #{$order_id}." );
 
-		$this->get_lock_for_order( $order_id, true );
+		if ( ! $this->get_lock_for_order( $order_id ) ) {
+			wc_apa()->log( sprintf( 'Order #%d is already being processed. Aborting duplicate handle_return for %s.', $order_id, $checkout_session_id ) );
+			wp_safe_redirect( wc_get_checkout_url() );
+			exit;
+		}
+
+		$charge_amount = array(
+			'amount'       => $order_total,
+			'currencyCode' => $currency,
+		);
 
 		$response = WC_Amazon_Payments_Advanced_API::complete_checkout_session(
 			$checkout_session_id,
 			apply_filters(
 				'woocommerce_amazon_pa_update_complete_checkout_session_payload',
 				array(
-					'chargeAmount' => array(
-						'amount'       => $order_total,
-						'currencyCode' => $currency,
-					),
+					'chargeAmount' => WC_Amazon_Payments_Advanced_API::format_charge_amount( $charge_amount ),
 				),
 				$checkout_session_id,
 				$order
@@ -1573,7 +1771,15 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			if ( 'CheckoutSessionCanceled' === $error_code ) {
 				$checkout_session = $this->get_checkout_session( true, $checkout_session_id );
 
-				switch ( $checkout_session->statusDetails->reasonCode ) { // phpcs:ignore WordPress.NamingConventions
+				$reason_code = $checkout_session->statusDetails->reasonCode; // phpcs:ignore WordPress.NamingConventions
+				$order->add_order_note(
+					sprintf(
+						__( 'Amazon Pay checkout was canceled. Reason(s): %s', 'woocommerce-gateway-amazon-payments-advanced' ),
+						$reason_code ? $reason_code : __( 'Unknown', 'woocommerce-gateway-amazon-payments-advanced' )
+					)
+				);
+
+				switch ( $reason_code ) {
 					case 'Declined':
 						wc_add_notice( __( 'There was a problem with previously declined transaction. Please try placing the order again.', 'woocommerce-gateway-amazon-payments-advanced' ), 'error' );
 						break;
@@ -1622,11 +1828,9 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			$order->update_meta_data( 'amazon_charge_id', $charge_id );
 			$order->save();
 			$this->log_charge_status_change( $order );
-		} else {
-			if ( apply_filters( 'woocommerce_amazon_pa_no_charge_order_on_hold', true, $order ) ) {
-				$order->update_status( 'on-hold' );
-				wc_maybe_reduce_stock_levels( $order->get_id() );
-			}
+		} elseif ( apply_filters( 'woocommerce_amazon_pa_no_charge_order_on_hold', true, $order ) ) {
+			$order->update_status( 'on-hold' );
+			wc_maybe_reduce_stock_levels( $order->get_id() );
 		}
 		$this->log_charge_permission_status_change( $order );
 		$order->save();
@@ -1644,6 +1848,96 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 
 		wp_safe_redirect( $redirect_url );
 		exit;
+	}
+
+
+	/**
+	 * Maybe update the order addresses with the data from the checkout session.
+	 *
+	 * @param WC_Order $order               The order to update.
+	 * @param object   $checkout_session    The checkout session data.
+	 * @param string   $checkout_session_id The checkout session id.
+	 *
+	 * @return bool|WP_Error True if updated, false or WP_Error on failure.
+	 */
+	protected function maybe_update_order_addresses( $order, $checkout_session = null, $checkout_session_id = '' ) {
+		try {
+			if ( ! $order ) {
+				return false;
+			}
+
+			if ( ! $order->needs_payment() ) {
+				return true; // No need to update addresses if the order was already paid.
+			}
+
+			if ( is_null( $checkout_session ) ) {
+				$checkout_session = $this->get_checkout_session( true, $checkout_session_id );
+			}
+
+			if ( ! $checkout_session || is_wp_error( $checkout_session ) ) {
+				return false;
+			}
+
+			if ( ! empty( $checkout_session->statusDetails->state ) && 'Canceled' === $checkout_session->statusDetails->state ) { // phpcs:ignore WordPress.NamingConventions
+				$reason_code = $checkout_session->statusDetails->reasonCode; // phpcs:ignore WordPress.NamingConventions
+				$order->add_order_note(
+					sprintf(
+						__( 'Amazon Pay checkout was canceled. Reason(s): %s', 'woocommerce-gateway-amazon-payments-advanced' ),
+						$reason_code ? $reason_code : __( 'Unknown', 'woocommerce-gateway-amazon-payments-advanced' )
+					)
+				);
+
+				switch ( $reason_code ) {
+					case 'Declined':
+						return new WP_Error( 'checkoutSessionCancelled', __( 'There was a problem with previously declined transaction. Please try placing the order again.', 'woocommerce-gateway-amazon-payments-advanced' ) );
+					case 'BuyerCanceled':
+						return new WP_Error( 'checkoutSessionCancelled', __( 'The transaction was canceled by you. Please try placing the order again.', 'woocommerce-gateway-amazon-payments-advanced' ) );
+					default:
+						return false;
+				}
+			}
+
+			$billing_address  = ! empty( $checkout_session->billingAddress ) ? WC_Amazon_Payments_Advanced_API::format_address( $checkout_session->billingAddress ) : array();
+			$shipping_address = ! empty( $checkout_session->shippingAddress ) ? WC_Amazon_Payments_Advanced_API::format_address( $checkout_session->shippingAddress ) : array();
+
+			if ( empty( $billing_address ) && empty( $shipping_address ) ) {
+				return false;
+			}
+
+			if ( empty( $billing_address ) && ! empty( $shipping_address ) ) {
+				// If no billing address, use shipping address.
+				$billing_address = $shipping_address;
+			}
+
+			$order->set_billing_address( $billing_address );
+			$order->set_shipping_address( $shipping_address );
+			return (bool) $order->save();
+		} catch ( Exception $e ) {
+			return false;
+		}
+	}
+
+
+
+	/**
+	 * Get the time of the next charge check.
+	 *
+	 * @param object $charge Charge object from the Amazon API.
+	 *
+	 * @return int
+	 */
+	protected function charge_poll_time( $charge ) {
+		switch ( $charge->statusDetails->state ) { // phpcs:ignore WordPress.NamingConventions
+			case 'AuthorizationInitiated':
+			case 'CaptureInitiated':
+				return strtotime( '+10 minutes' );
+			case 'Authorized':
+				if ( in_array( $this->settings['payment_capture'], array( 'authorize', 'manual' ), true ) ) {
+					return strtotime( '+1 day' );
+				}
+				return strtotime( '+10 minutes' );
+		}
+		return 0;
 	}
 
 	/**
@@ -1682,17 +1976,20 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			}
 			$charge = WC_Amazon_Payments_Advanced_API::get_charge( $charge_id );
 		}
+		if ( is_wp_error( $charge ) ) {
+			wc_apa()->log( sprintf( 'Could not read charge "%1$s" for #%2$d: %3$s', $charge_id, $order->get_id(), $charge->get_error_message() ) );
+			return null;
+		}
 		$order->read_meta_data( true ); // Force read from db to avoid concurrent notifications.
 		$old_status    = $this->get_cached_charge_status( $order, true )->status;
 		$charge_status = $charge->statusDetails->state; // phpcs:ignore WordPress.NamingConventions
+		$poll_time     = $this->charge_poll_time( $charge );
+		if ( $poll_time ) {
+			wc_apa()->ipn_handler->schedule_hook( $charge_id, 'CHARGE', null, $poll_time );
+		} else {
+			wc_apa()->ipn_handler->unschedule_hook( $charge_id, 'CHARGE' );
+		}
 		if ( $charge_status === $old_status ) {
-			switch ( $old_status ) {
-				case 'AuthorizationInitiated':
-				case 'Authorized':
-				case 'CaptureInitiated':
-					wc_apa()->ipn_handler->schedule_hook( $charge_id, 'CHARGE' );
-					break;
-			}
 			return $old_status;
 		}
 		$this->refresh_cached_charge_status( $order, $charge );
@@ -1701,12 +1998,14 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		$order->save(); // Save early for less race conditions.
 
 		// @codingStandardsIgnoreStart
-		$order->add_order_note( sprintf(
-			/* translators: 1) Amazon Charge ID 2) Charge status */
-			__( 'Charge %1$s with status %2$s.', 'woocommerce-gateway-amazon-payments-advanced' ),
-			(string) $charge_id,
-			(string) $charge_status
-		) );
+		$order->add_order_note(
+			sprintf(
+				/* translators: 1) Amazon Charge ID 2) Charge status */
+				__( 'Charge %1$s with status %2$s.', 'woocommerce-gateway-amazon-payments-advanced' ),
+				(string) $charge_id,
+				(string) $charge_status
+			)
+		);
 		// @codingStandardsIgnoreEnd
 
 		switch ( $charge_status ) {
@@ -1716,7 +2015,6 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 				// Mark as on-hold.
 				$order->update_status( 'on-hold' );
 				wc_maybe_reduce_stock_levels( $order->get_id() );
-				wc_apa()->ipn_handler->schedule_hook( $charge_id, 'CHARGE' );
 				break;
 			case 'Canceled':
 				if ( 'cancelled' !== $order->get_status() ) {
@@ -1739,6 +2037,27 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		$order->save();
 
 		return $charge_status;
+	}
+
+	/**
+	 * Get the time of the next charge permission check.
+	 *
+	 * @param WC_Order $order             Order object.
+	 * @param object   $charge_permission Charge permission object from the Amazon API.
+	 * @param bool     $status_changed    Whether the state differs from the cached one.
+	 *
+	 * @return int
+	 */
+	protected function charge_permission_poll_time( $order, $charge_permission, $status_changed ) {
+		$state = $charge_permission->statusDetails->state; // phpcs:ignore WordPress.NamingConventions
+		if ( 'OneTime' !== $charge_permission->chargePermissionType ) { // phpcs:ignore WordPress.NamingConventions
+			return in_array( $state, array( 'Chargeable', 'NonChargeable' ), true ) ? strtotime( '+10 minutes' ) : 0;
+		}
+		$charge_status = $this->get_cached_charge_status( $order, true )->status;
+		if ( 'Chargeable' === $state && null === $charge_status ) {
+			return strtotime( '+1 week' );
+		}
+		return $status_changed && 'NonChargeable' === $state && 'Captured' === $charge_status ? strtotime( '+10 minutes' ) : 0;
 	}
 
 	/**
@@ -1779,16 +2098,20 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			}
 			$charge_permission = WC_Amazon_Payments_Advanced_API::get_charge_permission( $charge_permission_id );
 		}
+		if ( is_wp_error( $charge_permission ) ) {
+			wc_apa()->log( sprintf( 'Could not read charge permission "%1$s" for #%2$d: %3$s', $charge_permission_id, $order->get_id(), $charge_permission->get_error_message() ) );
+			return null;
+		}
 		$order->read_meta_data( true ); // Force read from db to avoid concurrent notifications.
 		$old_status               = $this->get_cached_charge_permission_status( $order, true )->status;
 		$charge_permission_status = $charge_permission->statusDetails->state; // phpcs:ignore WordPress.NamingConventions
+		$poll_time                = $this->charge_permission_poll_time( $order, $charge_permission, $charge_permission_status !== $old_status );
+		if ( $poll_time ) {
+			wc_apa()->ipn_handler->schedule_hook( $charge_permission_id, 'CHARGE_PERMISSION', $order, $poll_time );
+		} else {
+			wc_apa()->ipn_handler->unschedule_hook( $charge_permission_id, 'CHARGE_PERMISSION' );
+		}
 		if ( $charge_permission_status === $old_status ) {
-			switch ( $charge_permission_status ) {
-				case 'Chargeable':
-				case 'NonChargeable':
-					wc_apa()->ipn_handler->schedule_hook( $charge_permission_id, 'CHARGE_PERMISSION' );
-					break;
-			}
 			return $old_status;
 		}
 		$this->refresh_cached_charge_permission_status( $order, $charge_permission );
@@ -1799,10 +2122,6 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		$this->add_status_change_note( $order, (string) $charge_permission_id, (string) $charge_permission_status );
 
 		switch ( $charge_permission_status ) {
-			case 'Chargeable':
-			case 'NonChargeable':
-				wc_apa()->ipn_handler->schedule_hook( $charge_permission_id, 'CHARGE_PERMISSION' );
-				break;
 			case 'Closed':
 				$order_has_charge = is_null( $this->get_cached_charge_status( $order, true )->status );
 				if ( apply_filters( 'woocommerce_amazon_pa_charge_permission_status_should_fail_order', $order_has_charge, $order ) ) {
@@ -1890,14 +2209,41 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	/**
 	 * Product Type used on the Amazon Pay button. Depends to whether the product needs shipping or not.
 	 *
+	 * @param WC_Product $product Product object.
+	 *
 	 * @return string Either PayAndShip or PayOnly.
 	 */
-	public function get_current_product_action() {
+	public function get_current_product_action( $product = null ) {
+		if ( ! is_null( $product ) ) {
+			$product = wc_get_product( $product );
+			return $product && $product->is_virtual() ? 'PayOnly' : 'PayAndShip';
+		}
+
 		if ( is_product() ) {
 			$product = wc_get_product( get_the_ID() );
 			return $product->is_virtual() ? 'PayOnly' : 'PayAndShip';
 		}
 		return 'PayOnly';
+	}
+
+	/**
+	 * Get Product Type used on the Amazon button for a variation.
+	 *
+	 * @param array               $data      Variation data.
+	 * @param WC_Product_Variable $product   Parent product object.
+	 * @param WC_Product          $variation Product variation object.
+	 *
+	 * @return array
+	 */
+	public function add_variation_product_action( $data, $product, $variation ) {
+
+		if ( ! $variation ) {
+			return $data;
+		}
+
+		$data['wc_amazon_product_type'] = $this->get_current_product_action( $variation );
+
+		return $data;
 	}
 
 	/**
@@ -1955,6 +2301,11 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 
 		foreach ( $desired as $prop => $value ) {
 			array_push( $path, $prop );
+
+			if ( ! isset( $current[ $prop ] ) ) {
+				continue;
+			}
+
 			if ( is_object( $value ) ) {
 				$valid = $this->validate_session_properties( $current[ $prop ], $value, $path );
 			} elseif ( is_array( $value ) ) {
@@ -2023,7 +2374,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	/**
 	 * Check wether the checkout session is still valid.
 	 *
-	 * @param  object $checkout_session Checkout Session Object from the Amazon API.
+	 * @param  object|WP_Error $checkout_session Checkout Session Object from the Amazon API.
 	 * @return bool|WP_Error True if valid, WP_Error in case of error.
 	 */
 	public function is_checkout_session_still_valid( $checkout_session ) {
@@ -2036,8 +2387,8 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			return new WP_Error( 'session_changed', __( 'Something went wrong with your session. Please log in again.', 'woocommerce-gateway-amazon-payments-advanced' ), $props_validation->get_error_data() );
 		}
 
-		if ( 'Open' !== $checkout_session->statusDetails->state ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-			return new WP_Error( 'not_open', __( 'Something went wrong with your session. Please log in again.', 'woocommerce-gateway-amazon-payments-advanced' ), $checkout_session->statusDetails->state ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+		if ( is_wp_error( $checkout_session ) || ! isset( $checkout_session->statusDetails ) || 'Open' !== ( $checkout_session->statusDetails->state ?? null ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			return new WP_Error( 'not_open', __( 'Something went wrong with your session. Please log in again.', 'woocommerce-gateway-amazon-payments-advanced' ), $checkout_session->statusDetails->state ?? null ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 		}
 
 		if ( $checkout_session->productType !== $this->get_current_cart_action() ) { // phpcs:ignore WordPress.NamingConventions
@@ -2064,77 +2415,13 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	}
 
 	/**
-	 * Filter billing fields
-	 *
-	 * @param  array $fields Billing fields from WooCommerce.
-	 * @return array
-	 */
-	public function override_billing_fields( $fields ) {
-		$old = ! empty( $fields['billing_state']['required'] );
-
-		$fields = parent::override_billing_fields( $fields );
-
-		$fields['billing_state']['required'] = $old;
-
-		$checkout_session = $this->get_checkout_session();
-
-		$address = null;
-		if ( ! empty( $checkout_session->billingAddress ) ) { // phpcs:ignore WordPress.NamingConventions
-			$address = $checkout_session->billingAddress; // phpcs:ignore WordPress.NamingConventions
-		} elseif ( ! empty( $checkout_session->shippingAddress ) ) { // phpcs:ignore WordPress.NamingConventions
-			$address = $checkout_session->shippingAddress; // phpcs:ignore WordPress.NamingConventions
-		}
-
-		if ( is_null( $address ) ) {
-			return $fields;
-		}
-
-		if ( ! empty( $address->CountryCode ) && in_array( $address->CountryCode, array( 'JP' ), true ) ) { // phpcs:ignore WordPress.NamingConventions
-			$fields['billing_city']['required'] = false;
-		}
-
-		return $fields;
-	}
-
-	/**
-	 * Filter shipping fields
-	 *
-	 * @param  array $fields Shipping fields from WooCommerce.
-	 * @return array
-	 */
-	public function override_shipping_fields( $fields ) {
-		$old = ! empty( $fields['shipping_state']['required'] );
-
-		$fields = parent::override_shipping_fields( $fields );
-
-		$fields['shipping_state']['required'] = $old;
-
-		$checkout_session = $this->get_checkout_session();
-
-		$address = null;
-		if ( ! empty( $checkout_session->shippingAddress ) ) { // phpcs:ignore WordPress.NamingConventions
-			$address = $checkout_session->shippingAddress; // phpcs:ignore WordPress.NamingConventions
-		}
-
-		if ( is_null( $address ) ) {
-			return $fields;
-		}
-
-		if ( ! empty( $address->CountryCode ) && in_array( $address->CountryCode, array( 'JP' ), true ) ) { // phpcs:ignore WordPress.NamingConventions
-			$fields['shipping_city']['required'] = false;
-		}
-
-		return $fields;
-	}
-
-	/**
 	 * Unset keys json box.
 	 */
 	public function process_admin_options() {
 		if ( check_admin_referer( 'woocommerce-settings' ) ) {
 			if ( ! empty( $_POST['woocommerce_amazon_payments_advanced_button_language'] ) ) {
-				$region   = $_POST['woocommerce_amazon_payments_advanced_payment_region'];
-				$language = $_POST['woocommerce_amazon_payments_advanced_button_language'];
+				$region   = sanitize_text_field( $_POST['woocommerce_amazon_payments_advanced_payment_region'] );
+				$language = sanitize_text_field( $_POST['woocommerce_amazon_payments_advanced_button_language'] );
 				$regions  = WC_Amazon_Payments_Advanced_API::get_languages_per_region();
 				if ( ! isset( $regions[ $region ] ) || ! in_array( $language, $regions[ $region ], true ) ) {
 					/* translators: 1) Language 2) Region */
@@ -2420,10 +2707,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	 * @since 1.6.0
 	 */
 	public function maybe_hide_amazon_buttons() {
-		$hide_button_mode_enabled = 'yes' === $this->settings['hide_button_mode'];
-		$hide_button_mode_enabled = apply_filters( 'woocommerce_amazon_payments_hide_amazon_buttons', $hide_button_mode_enabled );
-
-		if ( ! $hide_button_mode_enabled ) {
+		if ( ! $this->is_hide_button_mode_enabled() ) {
 			return;
 		}
 
@@ -2434,6 +2718,37 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			}
 		</style>
 		<?php
+	}
+
+	/**
+	 * Reconcile the charge status with Amazon.
+	 *
+	 * @param  WC_Order $order       Order object.
+	 * @param  string   $charge_id   Charge ID.
+	 * @param  array    $done_states Charge states in which the action needs no API call.
+	 * @param  string   $note        Note to add to the order.
+	 *
+	 * @return object|false The live charge if the order was reconciled, false otherwise.
+	 */
+	protected function reconcile_charge_status( $order, $charge_id, array $done_states, $note ) {
+		$charge = WC_Amazon_Payments_Advanced_API::get_charge( $charge_id );
+
+		if ( is_wp_error( $charge ) ) {
+			return false;
+		}
+
+		$state = $charge->statusDetails->state; // phpcs:ignore WordPress.NamingConventions
+
+		if ( ! in_array( $state, $done_states, true ) ) {
+			return false;
+		}
+
+		$order->add_order_note( sprintf( $note, (string) $charge_id, (string) $state ) );
+
+		wc_apa()->get_gateway()->log_charge_permission_status_change( $order );
+		wc_apa()->get_gateway()->log_charge_status_change( $order, $charge );
+
+		return $charge;
 	}
 
 	/**
@@ -2465,20 +2780,24 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 
 		$currency = wc_apa_get_order_prop( $order, 'order_currency' );
 
+		$charge_amount = array(
+			'amount'       => WC_Amazon_Payments_Advanced::format_amount( $order->get_total() ),
+			'currencyCode' => $currency,
+		);
+
 		$charge = WC_Amazon_Payments_Advanced_API::create_charge(
 			$id,
 			array(
 				'merchantMetadata'              => WC_Amazon_Payments_Advanced_API::get_merchant_metadata( $order_id ),
 				'captureNow'                    => $capture_now,
 				'canHandlePendingAuthorization' => $can_do_async,
-				'chargeAmount'                  => array(
-					'amount'       => WC_Amazon_Payments_Advanced::format_amount( $order->get_total() ),
-					'currencyCode' => $currency,
-				),
+				'chargeAmount'                  => WC_Amazon_Payments_Advanced_API::format_charge_amount( $charge_amount ),
 			)
 		);
 
 		if ( is_wp_error( $charge ) ) {
+			wc_apa()->get_gateway()->log_charge_permission_status_change( $order );
+			wc_apa()->get_gateway()->log_charge_status_change( $order );
 			return $charge;
 		}
 
@@ -2509,9 +2828,22 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			return new WP_Error( 'no_charge', 'The specified order doesn\'t have a charge' );
 		}
 
+		$reconciled = $this->reconcile_charge_status(
+			$order,
+			$id,
+			array( 'Captured', 'CaptureInitiated', 'Canceled', 'Declined' ),
+			/* translators: 1) Amazon Charge ID 2) Charge status on Amazon */
+			__( 'Authorization %1$s was already %2$s on Amazon.', 'woocommerce-gateway-amazon-payments-advanced' )
+		);
+
+		if ( false !== $reconciled ) {
+			return $reconciled;
+		}
+
 		$charge = WC_Amazon_Payments_Advanced_API::cancel_charge( $id );
 
 		if ( is_wp_error( $charge ) ) {
+			wc_apa()->get_gateway()->log_charge_status_change( $order );
 			return $charge;
 		}
 
@@ -2542,9 +2874,22 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			return new WP_Error( 'no_charge', 'The specified order doesn\'t have a charge' );
 		}
 
+		$reconciled = $this->reconcile_charge_status(
+			$order,
+			$id,
+			array( 'Captured', 'CaptureInitiated' ),
+			/* translators: 1) Amazon Charge ID 2) Charge status on Amazon */
+			__( 'Charge %1$s was already %2$s on Amazon.', 'woocommerce-gateway-amazon-payments-advanced' )
+		);
+
+		if ( false !== $reconciled ) {
+			return $reconciled;
+		}
+
 		$charge = WC_Amazon_Payments_Advanced_API::capture_charge( $id );
 
 		if ( is_wp_error( $charge ) ) {
+			wc_apa()->get_gateway()->log_charge_status_change( $order );
 			return $charge;
 		}
 
@@ -2579,6 +2924,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		$refund = WC_Amazon_Payments_Advanced_API::refund_charge( $id, $amount );
 
 		if ( is_wp_error( $refund ) ) {
+			wc_apa()->get_gateway()->log_charge_status_change( $order );
 			return $refund;
 		}
 
@@ -2597,7 +2943,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		if ( $doing ) {
 			return $doing;
 		}
-
+		// phpcs:ignore WordPress.Security.NonceVerification
 		if ( isset( $_REQUEST['woocommerce-shipping-calculator-nonce'] ) && isset( $_REQUEST['calc_shipping'] ) ) {
 			return true;
 		}
@@ -2624,7 +2970,7 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		ob_start();
 		$this->checkout_message();
 		$ret = ob_get_clean();
-		if ( $this->is_available() ) {
+		if ( $this->has_checkout_message() ) {
 			$fragments['.wc-amazon-checkout-message:not(.wc-amazon-payments-advanced-populated)'] = $ret;
 		} else {
 			$fragments['.wc-amazon-checkout-message.wc-amazon-payments-advanced-populated'] = $ret;
@@ -2648,32 +2994,6 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 			return $value;
 		}
 		return $wc_data[ $current_field ];
-	}
-
-	/**
-	 * Maybe hide standard WC checkout button on the cart, if enabled
-	 */
-	public function maybe_hide_standard_checkout_button() {
-		if ( ! $this->is_available() || $this->has_other_gateways_enabled() ) {
-			return;
-		}
-
-		if ( 'yes' !== $this->settings['hide_standard_checkout_button'] ) {
-			return;
-		}
-
-		?>
-			<style type="text/css">
-				.woocommerce a.checkout-button,
-				.woocommerce input.checkout-button,
-				.cart input.checkout-button,
-				.cart a.checkout-button,
-				.widget_shopping_cart a.checkout,
-				.wc-apa-button-separator {
-					display: none !important;
-				}
-			</style>
-		<?php
 	}
 
 	/**
@@ -2894,16 +3214,23 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	 */
 	public function ajax_amazon_change_wc_carts() {
 		check_ajax_referer( 'amazon_change_wc_carts', '_change_carts_nonce' );
-		if ( ! empty( $_GET['product_id'] ) && ! empty( $_GET['quantity'] ) ) {
-			$selected_product = absint( $_GET['product_id'] );
-			$quantity         = absint( $_GET['quantity'] );
-			$variation_id     = ! empty( $_GET['variation_id'] ) ? absint( $_GET['variation_id'] ) : 0;
+		if ( ! empty( $_POST['product_id'] ) && ! empty( $_POST['quantity'] ) ) {
+			$selected_product_id = absint( $_POST['product_id'] );
+			$quantity            = absint( $_POST['quantity'] );
+
+			$variation_id = ! empty( $_POST['variation_id'] ) ? absint( $_POST['variation_id'] ) : 0;
 			if ( $variation_id ) {
 				$variation = new WC_Product_Variation( $variation_id );
 				$attrs     = $variation->get_variation_attributes();
 			} else {
 				$attrs = array();
 			}
+
+			$passed_validation = apply_filters( 'woocommerce_add_to_cart_validation', true, $selected_product_id, $quantity, $variation_id );
+			if ( ! $passed_validation ) {
+				wp_send_json_error();
+			}
+
 			if ( WC()->cart->get_cart_contents_count() > 0 ) {
 				WC()->session->set( 'amazon_pay_cart', WC()->cart->get_cart_for_session() );
 				foreach ( self::$session_keys as $session_key ) {
@@ -2915,12 +3242,14 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 				WC()->session->save_data();
 				WC()->cart->empty_cart();
 			}
-			WC()->cart->add_to_cart( $selected_product, $quantity, $variation_id, $attrs );
+
+			WC()->cart->add_to_cart( $selected_product_id, $quantity, $variation_id, $attrs );
 			$checkout_session_config = WC_Amazon_Payments_Advanced_API::get_create_checkout_session_config();
 
 			$data = array(
 				'create_checkout_session_config' => $checkout_session_config,
 				'estimated_order_amount'         => self::get_estimated_order_amount(),
+				'needs_shipping'                 => WC()->cart->needs_shipping() ? 'PayAndShip' : 'PayOnly',
 			);
 			wp_send_json_success( $data, 200 );
 		}
@@ -2991,8 +3320,8 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 		$shipping_state   = $order->get_shipping_state();
 		$shipping_country = $order->get_shipping_country( 'edit' );
 
-		if ( 'JP' === strtoupper( $shipping_country ) && 'JP' === strtoupper( WC_Amazon_Payments_Advanced_API::get_region() ) && isset( self::JP_REGION_CODE_MAP[ $shipping_state ] ) ) {
-			$shipping_state = self::JP_REGION_CODE_MAP[ $shipping_state ];
+		if ( 'JP' === strtoupper( $shipping_country ) && 'JP' === strtoupper( WC_Amazon_Payments_Advanced_API::get_region() ) ) {
+			$shipping_state = $this->maybe_get_jp_region_code( $shipping_state );
 		}
 
 		$payload['addressDetails'] = array(
@@ -3021,6 +3350,32 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 	}
 
 	/**
+	 * Maybe get JP region code.
+	 *
+	 * @param string $shipping_state The shipping state.
+	 *
+	 * @return string
+	 */
+	public static function maybe_get_jp_region_code( $shipping_state ) {
+
+		static $formatted_states;
+
+		if ( isset( $formatted_states[ $shipping_state ] ) ) {
+			return $formatted_states[ $shipping_state ];
+		}
+
+		$formatted_states[ $shipping_state ] = $shipping_state;
+
+		foreach ( self::JP_REGION_CODE_MAP as $region_code => $region ) {
+			if ( is_array( $region ) && in_array( $shipping_state, $region, true ) ) {
+				$formatted_states[ $shipping_state ] = $region_code;
+			}
+		}
+
+		return $formatted_states[ $shipping_state ];
+	}
+
+	/**
 	 * Get the estimated order amount from the cart totals.
 	 *
 	 * @return string
@@ -3032,9 +3387,44 @@ class WC_Gateway_Amazon_Payments_Advanced extends WC_Gateway_Amazon_Payments_Adv
 
 		return wp_json_encode(
 			array(
-				'amount'       => WC()->cart->get_total( 'amount' ),
+				'amount'       => WC_Amazon_Payments_Advanced::format_amount( WC()->cart->get_total( 'amount' ) ),
 				'currencyCode' => get_woocommerce_currency(),
 			)
 		);
+	}
+
+	/**
+	 * Add amazon host to allowed hosts for `wp_safe_redirect`.
+	 *
+	 * @param array $hosts The list of allowed hosts.
+	 *
+	 * @return array
+	 */
+	public function allow_amazon_redirect( $hosts ) {
+
+		if ( empty( $this->redirect_host ) ) {
+			return $hosts;
+		}
+
+		$hosts[] = $this->redirect_host;
+
+		return $hosts;
+	}
+
+	/**
+	 * Get the arguments for the AJAX URL.
+	 *
+	 * @return string
+	 */
+	private function get_ajax_url_args() {
+		$args = array();
+		// phpcs:disable WordPress.Security.NonceVerification
+		if ( isset( $_GET['switch-subscription'] ) && isset( $_GET['item'] ) && isset( $_GET['_wcsnonce'] ) ) {
+			$args['switch-subscription'] = wc_clean( wp_unslash( $_GET['switch-subscription'] ) );
+			$args['item']                = wc_clean( wp_unslash( $_GET['item'] ) );
+			$args['_wcsnonce']           = wc_clean( wp_unslash( $_GET['_wcsnonce'] ) );
+		}
+		// phpcs:enable WordPress.Security.NonceVerification
+		return $args;
 	}
 }

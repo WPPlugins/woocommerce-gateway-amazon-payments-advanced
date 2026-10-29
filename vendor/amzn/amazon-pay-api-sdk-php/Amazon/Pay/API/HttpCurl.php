@@ -11,6 +11,7 @@ class HttpCurl
 
     private $curlResponseInfo = null;
     private $requestId = null;
+    private $location = null;
     private $proxyConfig;
 
     /**
@@ -30,6 +31,9 @@ class HttpCurl
                 $key = strtolower(trim($middle[0]));
                 if ($key === 'x-amz-pay-request-id') {
                     $this->requestId = trim($middle[1]);
+                }
+                if ($key === 'location') {
+                    $this->location = trim($middle[1]);
                 }
             }
         }
@@ -78,12 +82,12 @@ class HttpCurl
         $response = curl_exec($ch);
         if ($response === false) {
             $error_msg = "Unable to send request, underlying exception of " . curl_error($ch);
-            curl_close($ch);
+            unset($ch);
             throw new \Exception($error_msg);
         } else {
             $this->curlResponseInfo = curl_getinfo($ch);
         }
-        curl_close($ch);
+        unset($ch);
         return $response;
     }
 
@@ -109,6 +113,7 @@ class HttpCurl
                     $response = array(
                         'status'     => $statusCode,
                         'method'     => $method,
+                        'location'   => $this->location,
                         'url'        => $url,
                         'headers'    => $postSignedHeaders,
                         'request'    => $payload,
@@ -120,7 +125,7 @@ class HttpCurl
 
                     $statusCode = $response['status'];
                     $shouldRetry = false;
-                    $retryCodes = array(408, 429, 500, 502, 503, 504);
+                    $retryCodes = array(408, 425,429, 500, 502, 503, 504);
                     if (in_array($statusCode, $retryCodes)) {
                         $this->pauseOnRetry(++$retries);
                         $shouldRetry = $retries <= self::MAX_ERROR_RETRY;

@@ -125,6 +125,17 @@
          */
         public function createCharge($payload, $headers);
 
+        /* Amazon Checkout v2 - Update Charge
+         *
+         * The updateCharge operation is used to update the charge status of any PSP (Payment Service Provider) processed payment method (PPM) transactions.
+         * Please note that is API is supported only for PSPs (Payment Service Provider)
+         *
+         * @param chargeId - [String] - Charge identifier
+         * @param payload - [String in JSON format] or [array]
+         * @param headers - [array] - requires x-amz-pay-Idempotency-Key header; optional x-amz-pay-authtoken
+         */
+        public function updateCharge($chargeId, $payload, $headers);
+
 
         /* Amazon Checkout v2 - Get Charge
          *
@@ -257,5 +268,16 @@
          * @optional headers - [indexed array of string key-value pairs]
          */
         public function apiCall($method, $urlFragment, $payload, $headers = null);
-  
+
+
+        // ----------------------------------- Single Page Checkout -----------------------------------
+
+        /*
+        *
+        * FinalizeCheckoutSession API which enables Pay to validate payment critical attributes and also update book-keeping attributes present in merchantMetadata 
+        * @param checkoutSessionId - [String] Checkout Session identifier
+        * @param $payload [String in JSON format] or [Array]
+        */
+
+        public function finalizeCheckoutSession($checkoutSessionId, $payload, $headers = null);
     }
